@@ -217,6 +217,28 @@ function formatSelectionTimestamp(value) {
   return Number.isNaN(date.getTime()) ? "" : date.toISOString();
 }
 
+function parseSponsorGroups(value, legacyValue = "[]") {
+  try {
+    const groups = JSON.parse(value || "[]");
+    if (Array.isArray(groups)) {
+      return groups
+        .filter((group) => group && typeof group.title === "string" && Array.isArray(group.logos))
+        .map((group) => ({
+          title: group.title,
+          logos: group.logos.filter((logo) => logo && typeof logo.src === "string" && logo.src.startsWith("/")),
+        }));
+    }
+  } catch {
+    // Fall through to the legacy flat-logo format.
+  }
+  try {
+    const logos = JSON.parse(legacyValue || "[]");
+    return Array.isArray(logos) && logos.length > 0 ? [{ title: "Sponsors & Partners", logos }] : [];
+  } catch {
+    return [];
+  }
+}
+
 async function fetchAllSelections() {
   const [rows] = await pool.query(
     `SELECT
@@ -310,6 +332,10 @@ async function ensureSettingsTable() {
     { key: "panel_image_draft", value: "/images/panel-members.png" },
     { key: "sponsors_image_active", value: "/images/sponsors.png" },
     { key: "sponsors_image_draft", value: "/images/sponsors.png" },
+    { key: "sponsor_logos_active", value: "[]" },
+    { key: "sponsor_logos_draft", value: "[]" },
+    { key: "sponsor_groups_active", value: "[]" },
+    { key: "sponsor_groups_draft", value: "[]" },
   ];
   for (const { key, value } of defaultSettings) {
     try {
@@ -601,12 +627,14 @@ async function fetchPublicData(participantId) {
   const problems = problemsRaw.map(normalizeProblem);
   const domains = Array.from(new Set([...DEFAULT_DOMAINS, ...problems.map((problem) => problem.domain)])).sort();
   const participantSelection = await fetchParticipantSelection(participantId);
+  const settings = await fetchSettings();
   return {
     problems,
     problemGroups: groupProblemsByDomain(problems),
     domains,
     participantSelection,
-    settings: await fetchSettings(),
+    settings,
+    sponsorGroups: parseSponsorGroups(settings.sponsor_groups_active, settings.sponsor_logos_active),
     stats: {
       problemCount: Number(statsRows[0].problemCount || 0),
       selectionCount: Number(statsRows[0].selectionCount || 0),
@@ -668,13 +696,18 @@ async function fetchAdminData() {
   const activeProblems = problems.filter((problem) => Number(problem.isActive) === 1);
   const fullProblems = activeProblems.filter((problem) => problem.isFull);
 
+  const settings = await fetchSettings();
   return {
     problems,
     recentSelections,
     allSelections,
     domainSummary,
     domains: Array.from(new Set([...DEFAULT_DOMAINS, ...problems.map((problem) => problem.domain)])).sort(),
-    settings: await fetchSettings(),
+    settings,
+    sponsorGroups: parseSponsorGroups(
+      settings.sponsor_groups_draft || settings.sponsor_groups_active,
+      settings.sponsor_logos_draft || settings.sponsor_logos_active
+    ),
     stats: {
       totalProblems: problems.length,
       activeProblems: activeProblems.length,
@@ -1325,12 +1358,7 @@ app.get("/health", async (req, res) => {
 app.post(
   "/admin/settings/update",
   requireAdmin,
-  logoUpload.fields([
-    { name: "college_logo", maxCount: 1 },
-    { name: "poster", maxCount: 1 },
-    { name: "panel_image", maxCount: 1 },
-    { name: "sponsors_image", maxCount: 1 },
-  ]),
+  logoUpload.any(),
   async (req, res, next) => {
   try {
     const {
@@ -1361,6 +1389,9 @@ app.post(
       selection_window_label,
       sponsors_heading,
       sponsors_description,
+      sponsor_group_title,
+      sponsor_group_remove,
+      sponsor_group_delete,
       organised_by,
       studlyf_name,
       brand_separator,
@@ -1412,24 +1443,64 @@ app.post(
         normalizedValue,
       ]);
     }
-    if (req.files?.college_logo?.[0]) {
+    const currentSettings = await fetchSettings();
+    const currentGroups = parseSponsorGroups(
+      currentSettings.sponsor_groups_draft || currentSettings.sponsor_groups_active,
+      currentSettings.sponsor_logos_draft || currentSettings.sponsor_logos_active
+    );
+    const titles = Array.isArray(sponsor_group_title) ? sponsor_group_title : [sponsor_group_title].filter(Boolean);
+    const removals = new Set(
+      (Array.isArray(sponsor_group_remove) ? sponsor_group_remove : [sponsor_group_remove])
+        .filter(Boolean)
+        .map((value) => {
+          const [groupIndex, src] = String(value).split("|");
+          return `${groupIndex}|${src}`;
+        })
+    );
+    const deletedGroups = new Set(
+      (Array.isArray(sponsor_group_delete) ? sponsor_group_delete : [sponsor_group_delete])
+        .filter(Boolean)
+        .map((value) => String(value))
+    );
+    const submittedGroups = titles.map((title, index) => {
+      if (deletedGroups.has(String(index))) {
+        return null;
+      }
+      const currentGroup = currentGroups[index] || { title: "", logos: [] };
+      const retainedLogos = currentGroup.logos.filter((logo) => !removals.has(`${index}|${logo.src}`));
+      const uploadedLogos = (req.files || [])
+        .filter((file) => file.fieldname === `sponsor_group_${index}`)
+        .map((file) => ({
+          src: `/uploads/${file.filename}`,
+          name: file.originalname.replace(/\.[^.]+$/, ""),
+        }));
+      return {
+        title: String(title || "").trim() || `Partner group ${index + 1}`,
+        logos: [...retainedLogos, ...uploadedLogos],
+      };
+    }).filter((group) => group && (group.logos.length > 0 || group.title));
+    await pool.query("UPDATE settings SET setting_value = ? WHERE setting_key = 'sponsor_groups_draft'", [
+      JSON.stringify(submittedGroups),
+    ]);
+    const uploadedFile = (fieldName) => (req.files || []).find((file) => file.fieldname === fieldName);
+    if (uploadedFile("college_logo")) {
       await pool.query("UPDATE settings SET setting_value = ? WHERE setting_key = 'college_logo_draft'", [
-        `/uploads/${req.files.college_logo[0].filename}`,
+        `/uploads/${uploadedFile("college_logo").filename}`,
       ]);
     }
-    if (req.files?.poster?.[0]) {
+    if (uploadedFile("poster")) {
       await pool.query("UPDATE settings SET setting_value = ? WHERE setting_key = 'poster_draft'", [
-        `/uploads/${req.files.poster[0].filename}`,
+        `/uploads/${uploadedFile("poster").filename}`,
       ]);
     }
-    if (req.files?.panel_image?.[0]) {
+    if (uploadedFile("panel_image")) {
       await pool.query("UPDATE settings SET setting_value = ? WHERE setting_key = 'panel_image_draft'", [
-        `/uploads/${req.files.panel_image[0].filename}`,
+        `/uploads/${uploadedFile("panel_image").filename}`,
       ]);
     }
-    if (req.files?.sponsors_image?.[0]) {
+    if (uploadedFile("sponsors_image")) {
       await pool.query("UPDATE settings SET setting_value = ? WHERE setting_key = 'sponsors_image_draft'", [
-        `/uploads/${req.files.sponsors_image[0].filename}`,
+        `/uploads/${uploadedFile("sponsors_image").filename}`,
       ]);
     }
 
@@ -1443,7 +1514,7 @@ app.post(
 
 app.post("/admin/settings/publish", requireAdmin, async (req, res, next) => {
   try {
-    for (const setting of ["hackathon_name", "college_name", "event_dates", "hero_description", "venue", "team_size", "registration_fee", "hero_eyebrow", "capacity_label", "countdown_title", "countdown_description", "countdown_target", "venue_label", "dates_label", "team_size_label", "registration_fee_label", "per_team_label", "limited_label", "timer_label", "timer_status", "timer_running_status", "selection_window_label", "sponsors_heading", "sponsors_description", "organised_by", "studlyf_name", "brand_separator", "college_logo", "poster", "panel_image", "sponsors_image"]) {
+    for (const setting of ["hackathon_name", "college_name", "event_dates", "hero_description", "venue", "team_size", "registration_fee", "hero_eyebrow", "capacity_label", "countdown_title", "countdown_description", "countdown_target", "venue_label", "dates_label", "team_size_label", "registration_fee_label", "per_team_label", "limited_label", "timer_label", "timer_status", "timer_running_status", "selection_window_label", "sponsors_heading", "sponsors_description", "sponsor_groups", "organised_by", "studlyf_name", "brand_separator", "college_logo", "poster", "panel_image", "sponsors_image"]) {
       await pool.query(
         "UPDATE settings SET setting_value = (SELECT setting_value FROM settings WHERE setting_key = ?) WHERE setting_key = ?",
         [`${setting}_draft`, `${setting}_active`]
@@ -1482,6 +1553,7 @@ app.post("/admin/settings/revert", requireAdmin, async (req, res, next) => {
     "selection_window_label",
     "sponsors_heading",
     "sponsors_description",
+    "sponsor_groups",
     "organised_by",
     "studlyf_name",
     "brand_separator",

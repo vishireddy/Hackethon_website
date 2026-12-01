@@ -235,6 +235,7 @@
           </div>
           <span class="homepage-editor-actions">
             <a class="secondary-button" href="#countdown-fields">Edit timer settings</a>
+            <button type="button" class="primary-button" data-add-sponsor-group>+ Add partner type</button>
             <span class="muted-copy">Existing images stay unchanged until you replace them.</span>
           </span>
         </div>
@@ -350,21 +351,27 @@
             <span>Total team picks <b>0</b></span>
             <span>Selection limit <b><%= teamLimit %> / problem</b></span>
           </article>
-          <article class="homepage-preview-image">
+          <article class="homepage-preview-image homepage-preview-sponsors">
+            <div class="homepage-preview-sponsors-heading">
+              <strong>Sponsors &amp; Partners</strong>
+              <button type="button" class="secondary-button" data-add-sponsor-group>+ Add partner type</button>
+            </div>
             <span class="editor-target editor-target-image">
-              <img data-preview-for="panel_image" src="<%= draftValue('panel_image', '/images/panel-members.png') %>" alt="Second poster" />
-              <button type="button" class="editor-plus" data-inline-file="panel_image" aria-label="Replace second poster">+</button>
-              <small class="image-dimensions" data-dimensions-for="panel_image">Current size: 1920 × 860 px · Recommended: 1920 × 860 px</small>
+              <span class="sponsor-logo-grid">
+                <% sponsorGroups.forEach((group) => { %>
+                  <span class="sponsor-group">
+                    <strong><%= group.title %></strong>
+                    <span class="sponsor-logo-grid">
+                      <% group.logos.forEach((sponsor) => { %>
+                        <span class="sponsor-logo-card"><img src="<%= sponsor.src %>" alt="<%= sponsor.name || 'Sponsor or partner' %>" /></span>
+                      <% }) %>
+                    </span>
+                  </span>
+                <% }) %>
+                <% if (sponsorGroups.length === 0) { %><small class="muted-copy">No sponsor groups added yet.</small><% } %>
+              </span>
             </span>
-            <span>Second poster</span>
-          </article>
-          <article class="homepage-preview-image">
-            <span class="editor-target editor-target-image">
-              <img data-preview-for="sponsors_image" src="<%= draftValue('sponsors_image', '/images/sponsors.png') %>" alt="Sponsors" />
-              <button type="button" class="editor-plus" data-inline-file="sponsors_image" aria-label="Replace sponsors image">+</button>
-              <small class="image-dimensions" data-dimensions-for="sponsors_image">Current size: 1920 × 315 px · Recommended: 1920 × 315 px</small>
-            </span>
-            <span>Sponsors image</span>
+            <span>Dynamic sponsors & partners section</span>
           </article>
           <footer class="homepage-preview-footer">
             <span class="editor-target editor-footer-branding">
@@ -513,15 +520,29 @@
             <input type="file" name="poster" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" />
             <span class="muted-copy">PNG, JPG, JPEG, or WebP up to 2 MB. Leave empty to keep the current poster; an existing poster is required for publishing.</span>
           </label>
-          <label>
-            Second poster
-            <input type="file" name="panel_image" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" />
-            <span class="muted-copy">Replace the panel-members section image. Leave empty to keep the current image.</span>
-          </label>
+          </div>
           <label id="sponsors-fields">
-            Sponsors image
-            <input type="file" name="sponsors_image" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" />
-            <span class="muted-copy">Replace the sponsors section image. Leave empty to keep the current image.</span>
+            Sponsor and partner groups
+            <div id="sponsor-groups-editor">
+              <% sponsorGroups.forEach((group, groupIndex) => { %>
+                <div class="sponsor-group-editor" data-sponsor-group>
+                  <div class="sponsor-group-editor-heading">
+                    <strong>Partner type <%= groupIndex + 1 %></strong>
+                    <button type="button" class="danger-button" data-delete-sponsor-group>Delete partner type</button>
+                  </div>
+                  <input type="text" name="sponsor_group_title" value="<%= group.title %>" maxlength="100" placeholder="e.g. Hiring Partners" />
+                  <input type="file" name="sponsor_group_<%= groupIndex %>" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" multiple />
+                  <% group.logos.forEach((sponsor) => { %>
+                    <label class="sponsor-logo-remove">
+                      <input type="checkbox" name="sponsor_group_remove" value="<%= groupIndex %>|<%= sponsor.src %>" />
+                      Remove <%= sponsor.name || 'this logo' %>
+                    </label>
+                  <% }) %>
+                </div>
+              <% }) %>
+            </div>
+            <button type="button" class="secondary-button" id="add-sponsor-group">+ Add partner type</button>
+            <span class="muted-copy">Create categories such as Hiring Partners or Finance Partners. Add one or many logos to each category.</span>
           </label>
           <label>
             Footer organiser text
@@ -535,7 +556,6 @@
             College and Studlyf separator
             <input type="text" name="brand_separator" value="<%= settings.brand_separator_draft !== undefined ? settings.brand_separator_draft : (settings.brand_separator_active || '×') %>" maxlength="12" placeholder="×" />
           </label>
-          </div>
           <label>
             Countdown target <span class="muted-copy">(IST)</span>
             <input type="datetime-local" name="countdown_target" value="<%= (settings.countdown_target_draft || settings.countdown_target_active || '2026-11-29T09:00:00+05:30').slice(0, 16) %>" />
@@ -636,6 +656,34 @@
     <script src="/scripts/app.js?v=<%= assetVersion %>"></script>
     <script>
       (() => {
+        const sponsorGroupsEditor = document.querySelector("#sponsor-groups-editor");
+        const addSponsorGroup = document.querySelector("#add-sponsor-group");
+        const createSponsorGroup = () => {
+          if (!sponsorGroupsEditor) return;
+          const index = sponsorGroupsEditor.querySelectorAll("[data-sponsor-group]").length;
+          const group = document.createElement("div");
+          group.className = "sponsor-group-editor";
+          group.dataset.sponsorGroup = "";
+          group.innerHTML = `
+            <div class="sponsor-group-editor-heading">
+              <strong>New partner type</strong>
+              <button type="button" class="danger-button" data-delete-sponsor-group>Delete partner type</button>
+            </div>
+            <input type="text" name="sponsor_group_title" maxlength="100" placeholder="e.g. Hiring Partners" />
+            <input type="file" name="sponsor_group_${index}" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" multiple />
+          `;
+          sponsorGroupsEditor.appendChild(group);
+          group.querySelector("[data-delete-sponsor-group]").addEventListener("click", () => group.remove());
+          group.scrollIntoView({ behavior: "smooth", block: "center" });
+          group.querySelector('input[name="sponsor_group_title"]').focus();
+        };
+        addSponsorGroup?.addEventListener("click", createSponsorGroup);
+        document.querySelectorAll("[data-add-sponsor-group]").forEach((button) => {
+          button.addEventListener("click", () => {
+            document.querySelector("#sponsors-fields")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            createSponsorGroup();
+          });
+        });
         const form = document.querySelector("#homepage-settings-form");
         const popover = document.querySelector("[data-inline-editor]");
         const input = popover?.querySelector("[data-inline-editor-input]");
@@ -645,6 +693,20 @@
         let activeFile = null;
 
         if (!form || !popover || !input) return;
+
+        document.querySelectorAll("[data-delete-sponsor-group]").forEach((button) => {
+          button.addEventListener("click", () => {
+            const group = button.closest("[data-sponsor-group]");
+            const index = Array.from(sponsorGroupsEditor.querySelectorAll("[data-sponsor-group]")).indexOf(group);
+            if (!group || !window.confirm("Delete this partner type and its logos from the draft?")) return;
+            const marker = document.createElement("input");
+            marker.type = "hidden";
+            marker.name = "sponsor_group_delete";
+            marker.value = String(index);
+            form.appendChild(marker);
+            group.hidden = true;
+          });
+        });
 
         const showEditor = (button, fieldName) => {
           activeField = fieldName;

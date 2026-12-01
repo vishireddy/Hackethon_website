@@ -167,10 +167,6 @@
         <p class="countdown-status" data-countdown-status><%= settings.timer_status_active || 'Countdown loading...' %></p>
       </section>
 
-      <section class="panel-members-section" style="display: flex; justify-content: center; padding: 2rem; margin: 2rem auto; max-width: 1200px;">
-        <img src="<%= settings.panel_image_active || '/images/panel-members.png' %>?v=<%= assetVersion %>" alt="Panel Members" style="max-width: 100%; height: auto; border-radius: 0; box-shadow: 0 4px 12px rgba(0,0,0,0.1);" />
-      </section>
-
       <section class="sponsors-card">
         <div class="sponsors-header">
           <p class="eyebrow sponsors-eyebrow">SPONSORS & PARTNERS</p>
@@ -180,9 +176,24 @@
           </div>
         </div>
         
-        <div style="display: flex; justify-content: center; padding: 2rem 0;">
-          <img src="<%= settings.sponsors_image_active || '/images/sponsors.png' %>?v=<%= assetVersion %>" alt="Sponsors & Partners" style="max-width: 100%; height: auto; border-radius: 0; box-shadow: 0 4px 12px rgba(0,0,0,0.1);" />
-        </div>
+        <% if (sponsorGroups.length > 0) { %>
+          <div class="sponsor-group-list">
+            <% sponsorGroups.forEach((group) => { %>
+              <section class="sponsor-group">
+                <h3><%= group.title %></h3>
+                <div class="sponsor-logo-grid">
+                  <% group.logos.forEach((sponsor) => { %>
+                    <article class="sponsor-logo-card">
+                      <img src="<%= sponsor.src %>?v=<%= assetVersion %>" alt="<%= sponsor.name || 'Sponsor or partner' %>" loading="lazy" />
+                    </article>
+                  <% }) %>
+                </div>
+              </section>
+            <% }) %>
+          </div>
+        <% } else { %>
+          <p class="sponsors-empty">Sponsor and partner logos will be announced soon.</p>
+        <% } %>
       </section>
 
       <!-- ── FEATURED INSTITUTIONS scroll strip ── -->
