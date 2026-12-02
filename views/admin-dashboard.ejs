@@ -6,18 +6,52 @@
     <title><%= title %></title>
     <link rel="stylesheet" href="/styles/main.css?v=<%= assetVersion %>" />
   </head>
-  <body>
+  <body class="admin-console-page">
     <div class="app-shell">
       <%- include("partials/header") %>
       <%- include("partials/flash") %>
 
-      <section class="hero hero-admin">
+      <nav class="admin-section-nav" aria-label="Dashboard sections">
+        <a href="#dashboard-overview">Overview</a>
+        <a href="#manage-statements">Problem statements</a>
+        <a href="#participant-selections">Team selections</a>
+        <a href="/admin/passes">Participant passes</a>
+        <a href="#participant-pass-settings">Pass design</a>
+        <a href="/admin/homepage">Homepage</a>
+        <a href="#site-settings">Website &amp; branding</a>
+        <a href="#hackathon-lifecycle">Start next hackathon</a>
+      </nav>
+
+      <section class="hero hero-admin" id="dashboard-overview">
         <div class="hero-copy">
           <p class="eyebrow">Admin Dashboard</p>
           <h1>Manage problem statements and team selections.</h1>
           <p class="hero-text">
             Add new statements, review team selections, and keep the public list updated.
           </p>
+          <div class="hero-actions">
+            <a class="primary-button" href="/admin/passes">Manage participant passes</a>
+            <a class="secondary-button" href="#participant-pass-settings">Edit pass design</a>
+          </div>
+          <form method="post" action="/admin/registration/toggle" class="registration-control">
+            <div class="registration-control-copy">
+              <strong class="registration-control-status <%= registrationOpen ? 'is-open' : 'is-closed' %>">
+                Registrations <%= registrationOpen ? 'open' : 'closed' %>
+              </strong>
+              <small>Controls new participant signups and problem selections. Existing accounts remain accessible.</small>
+            </div>
+            <% if (registrationOpen) { %>
+              <button
+                type="submit"
+                class="danger-button"
+                onclick="return confirm('Close new participant registrations and problem selection?')"
+              >
+                Close registrations
+              </button>
+            <% } else { %>
+              <button type="submit" class="primary-button">Reopen registrations</button>
+            <% } %>
+          </form>
           <div class="stat-grid">
             <article class="stat-card">
               <span>Total Problems</span>
@@ -37,7 +71,7 @@
             </article>
           </div>
         </div>
-        <div class="hero-panel">
+        <div class="hero-panel" id="quick-add-problem">
           <p class="panel-kicker">Quick Add</p>
           <h2>Add a new problem statement</h2>
           <form method="post" action="/admin/problems" class="stack-form">
@@ -56,23 +90,226 @@
             </label>
             <label>
               Description of Problem
-              <textarea name="description" rows="6" placeholder="Describe the core problem in the structured style you want to show on the public card." required></textarea>
+              <textarea name="description" rows="3" placeholder="Describe the core problem in the structured style you want to show on the public card." required></textarea>
+            </label>
+            <label>
+              Maximum teams for this statement
+              <input type="number" name="teamLimit" min="1" step="1" placeholder="Unlimited" />
+              <small>Leave blank to allow unlimited selections.</small>
             </label>
             <button type="submit" class="primary-button">Upload Problem Statement</button>
           </form>
-        </div>
-        <div class="inline-editor-popover" data-inline-editor hidden>
-          <strong data-inline-editor-title>Edit homepage content</strong>
-          <input type="text" data-inline-editor-input />
-          <div class="inline-editor-actions">
-            <button type="button" class="secondary-button" data-inline-editor-cancel>Cancel</button>
-            <button type="button" class="primary-button" data-inline-editor-save>Save draft</button>
-          </div>
-          <p class="muted-copy" data-inline-editor-status></p>
+          <a class="secondary-button" href="#manage-statements">Manage existing statements</a>
         </div>
       </section>
 
-      <section class="dashboard-grid">
+      <section class="manage-section" id="manage-statements">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Problem Statements</p>
+            <h2>Add, edit, hide, or remove statements</h2>
+          </div>
+          <a class="primary-button" href="#quick-add-problem">Add a statement</a>
+        </div>
+
+        <% if (problems.length === 0) { %>
+          <div class="empty-state statement-empty-state">
+            <h3>No problem statements yet</h3>
+            <p>Use Quick Add above to publish your first challenge. Statements you add will appear here with edit and delete controls.</p>
+          </div>
+        <% } else { %>
+          <div class="manage-grid">
+            <% problems.forEach((problem, index) => { %>
+              <article class="manage-card">
+                <div class="problem-card-heading">
+                  <div class="problem-top">
+                    <span class="pill"><%= problem.domain %></span>
+                    <span class="pill pill-<%= Number(problem.isActive) === 1 ? "success" : "muted" %>">
+                      <%= Number(problem.isActive) === 1 ? "Active" : "Hidden" %>
+                    </span>
+                  </div>
+                  <h3><%= index + 1 %>. <%= problem.title %></h3>
+                </div>
+
+                <p class="problem-lead"><%= problem.problemStatement || problem.description %></p>
+
+                <div class="availability-block compact">
+                  <div class="availability-copy">
+                    <strong><%= problem.teamLimit === null ? `${problem.teamCount} teams selected · no limit` : `${problem.teamCount}/${problem.teamLimit} teams selected` %></strong>
+                    <span><%= problem.teamLimit === null ? "Unlimited selections" : `${problem.availableSlots} slots remaining` %></span>
+                  </div>
+                </div>
+
+                <div class="manage-card-actions">
+                  <details class="edit-panel">
+                    <summary>Edit this problem</summary>
+                    <form method="post" action="/admin/problems/<%= problem.id %>/update" class="stack-form">
+                      <label>
+                        Title
+                        <input type="text" name="title" value="<%= problem.title %>" required />
+                      </label>
+                      <label>
+                        Domain
+                        <select name="domain" required>
+                          <% domains.forEach((domain) => { %>
+                            <option value="<%= domain %>" <%= domain === problem.domain ? "selected" : "" %>><%= domain %></option>
+                          <% }) %>
+                        </select>
+                      </label>
+                      <label>
+                        Description of Problem
+                        <textarea name="description" rows="6" required><%= problem.problemStatement || problem.description %></textarea>
+                      </label>
+                      <label>
+                        Maximum teams for this statement
+                        <input type="number" name="teamLimit" min="1" step="1" value="<%= problem.teamLimit ?? '' %>" placeholder="Unlimited" />
+                        <small>Leave blank to allow unlimited selections.</small>
+                      </label>
+                      <label class="checkbox-row">
+                        <input type="checkbox" name="isActive" value="1" <%= Number(problem.isActive) === 1 ? "checked" : "" %> />
+                        Keep this problem visible on the public portal
+                      </label>
+                      <button type="submit" class="primary-button">Save Changes</button>
+                    </form>
+                  </details>
+
+                  <form method="post" action="/admin/problems/<%= problem.id %>/delete">
+                    <button type="submit" class="danger-button" onclick="return confirm('Delete this problem statement?')">Delete Problem</button>
+                  </form>
+                </div>
+              </article>
+            <% }) %>
+          </div>
+        <% } %>
+      </section>
+
+      <section class="panel-card pass-management-summary">
+        <div class="panel-card-heading">
+          <div>
+            <p class="panel-kicker">Participant Passes</p>
+            <h2>Passes for selected participants</h2>
+          </div>
+          <a class="primary-button" href="/admin/passes">Open pass management</a>
+        </div>
+        <div class="stat-grid pass-summary-grid">
+          <article class="stat-card"><span>Participants with selections</span><strong><%= passSummary.participants %></strong></article>
+          <article class="stat-card"><span>Active passes</span><strong><%= passSummary.active %></strong></article>
+          <article class="stat-card"><span>Checked in</span><strong><%= passSummary.checkedIn %></strong></article>
+          <article class="stat-card"><span>Revoked</span><strong><%= passSummary.revoked %></strong></article>
+        </div>
+        <p class="muted-copy">Passes are created and published automatically when participants confirm a problem statement. Participants can download their own pass.</p>
+      </section>
+
+      <section class="panel-card pass-editor-panel" id="participant-pass-settings">
+        <div class="panel-card-heading">
+          <div>
+            <p class="panel-kicker">Participant Pass</p>
+            <h2>Default pass design</h2>
+          </div>
+          <p class="muted-copy">Default branding for newly issued passes. Participant details and event overrides are managed separately.</p>
+        </div>
+
+        <div class="pass-editor-layout">
+          <form method="post" action="/admin/pass-settings/update" class="stack-form pass-settings-form" enctype="multipart/form-data">
+            <div class="pass-customization-grid">
+              <label>
+                Pass title
+                <input id="pass-title-input" type="text" name="pass_title" value="<%= settings.pass_title_draft || 'PARTICIPANT PASS' %>" maxlength="100" />
+              </label>
+              <label>
+                Short message
+                <input id="pass-subtitle-input" type="text" name="pass_subtitle" value="<%= settings.pass_subtitle_draft || 'Present this pass at event check-in.' %>" maxlength="200" />
+              </label>
+              <label>
+                Accent color
+                <input id="pass-accent-input" type="color" name="pass_accent_color" value="<%= passAccentColorDraft %>" />
+              </label>
+              <label>
+                Background color
+                <input id="pass-background-input" type="color" name="pass_background_color" value="<%= passBackgroundColorDraft %>" />
+              </label>
+              <label class="pass-artwork-field">
+                Logo or artwork
+                <input id="pass-artwork-input" type="file" name="pass_artwork" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" />
+                <span class="muted-copy">PNG, JPG, JPEG, or WebP up to 2 MB. Leave blank to keep the current image.</span>
+              </label>
+              <% if (settings.pass_artwork_draft) { %>
+                <label class="pass-artwork-remove">
+                  <input type="checkbox" name="remove_pass_artwork" value="1" />
+                  Remove custom pass artwork
+                </label>
+              <% } %>
+            </div>
+            <button type="submit" class="primary-button">Save pass draft</button>
+          </form>
+
+          <aside
+            class="pass-live-preview"
+            data-pass-preview
+            style="--pass-accent:<%= passAccentColorDraft %>;--pass-background:<%= passBackgroundColorDraft %>"
+            aria-label="Live sample pass preview"
+          >
+            <article class="pass-template-preview-card">
+              <header class="pass-template-preview-header">
+                <div class="pass-template-preview-organizer">
+                  <span class="pass-template-preview-logo">
+                    <img
+                      data-pass-preview-image
+                      src="<%= settings.pass_artwork_draft || settings.college_logo_draft || settings.college_logo_active || '/images/Malla_reddy_University_logo.png' %>"
+                      data-pass-fallback-image="<%= settings.college_logo_draft || settings.college_logo_active || '/images/Malla_reddy_University_logo.png' %>"
+                      data-pass-draft-image="<%= settings.pass_artwork_draft || '' %>"
+                      alt="Pass logo preview"
+                    />
+                  </span>
+                  <div>
+                    <strong><%= settings.hackathon_name_active || 'Hackathon' %></strong>
+                    <small><%= settings.college_name_active || 'Event organiser' %> · In association with <%= settings.studlyf_name_active || 'Studlyf' %></small>
+                  </div>
+                </div>
+                <div class="pass-template-preview-branding">
+                  <span data-pass-preview-title><%= settings.pass_title_draft || 'PARTICIPANT PASS' %></span>
+                  <img src="/images/studlyf-logo.jpeg?v=<%= assetVersion %>" alt="<%= settings.studlyf_name_active || 'Studlyf' %> logo" />
+                </div>
+              </header>
+              <div class="pass-template-preview-body">
+                <h3>Sample Participant</h3>
+                <p>Sample Team · Team Member</p>
+                <div class="pass-template-preview-event">
+                  <div>
+                    <span>Event date</span>
+                    <strong><%= settings.pass_event_date_draft || settings.event_dates_active || 'To be announced' %></strong>
+                  </div>
+                  <div>
+                    <span>Venue</span>
+                    <strong><%= settings.pass_event_venue_draft || settings.venue_active || 'To be announced' %></strong>
+                  </div>
+                </div>
+              </div>
+              <div class="pass-template-preview-checkin">
+                <div class="pass-template-preview-qr" aria-label="QR assigned when a pass is issued">QR</div>
+                <div>
+                  <span>Pass ID</span>
+                  <strong>Assigned on issue</strong>
+                  <p data-pass-preview-subtitle><%= settings.pass_subtitle_draft || 'Present this pass at event check-in.' %></p>
+                </div>
+              </div>
+              <small class="pass-template-preview-note">Preview only · Each participant receives a unique pass ID and QR</small>
+            </article>
+          </aside>
+        </div>
+
+        <div class="pass-editor-actions">
+          <form method="post" action="/admin/pass-settings/publish">
+            <button type="submit" class="secondary-button">Publish pass</button>
+          </form>
+          <form method="post" action="/admin/pass-settings/revert">
+            <button type="submit" class="secondary-button" onclick="return confirm('Discard pass draft changes?')">Discard pass draft</button>
+          </form>
+          <span class="muted-copy">Publishing updates the default branding used for future pass drafts.</span>
+        </div>
+      </section>
+
+      <section class="dashboard-grid" aria-label="Selection summary">
         <article class="panel-card">
           <div class="panel-card-heading">
             <div>
@@ -93,35 +330,13 @@
           </div>
         </article>
 
-        <article class="panel-card panel-card-wide">
-          <div class="panel-card-heading">
-            <div>
-              <p class="panel-kicker">Recent Activity</p>
-              <h2>Latest registrations</h2>
-            </div>
-          </div>
-          <div class="summary-list">
-            <% if (recentSelections.length === 0) { %>
-              <p class="muted-copy">No team registrations yet.</p>
-            <% } %>
-            <% recentSelections.forEach((item) => { %>
-              <div class="summary-row summary-row-spread">
-                <div>
-                  <strong><%= item.teamName %></strong>
-                  <span><%= item.problemTitle %> · <%= item.problemDomain %></span>
-                </div>
-                <small><%= item.emailAddress %> · <%= item.mobileNumber %></small>
-              </div>
-            <% }) %>
-          </div>
-        </article>
       </section>
 
-      <section class="panel-card selections-panel">
+      <section class="panel-card selections-panel" id="participant-selections">
         <div class="panel-card-heading">
           <div>
-            <p class="panel-kicker">Participant Selections</p>
-            <h2>All team selections</h2>
+            <p class="panel-kicker">Participants</p>
+            <h2>Team selections</h2>
           </div>
           <div class="selection-actions">
             <a href="/admin/selections/export.csv" class="secondary-button">Export CSV</a>
@@ -130,7 +345,7 @@
         </div>
 
         <% if (allSelections.length === 0) { %>
-          <p class="muted-copy">No participant selections have been submitted yet.</p>
+          <p class="muted-copy">No teams have selected a problem statement yet.</p>
         <% } else { %>
           <div class="selection-toolbar">
             <label class="search-field selection-search">
@@ -177,6 +392,9 @@
                     <td><%= item.problemTitle %></td>
                     <td><span class="pill pill-muted"><%= item.problemDomain %></span></td>
                     <td>
+                      <% if (item.participantId) { %>
+                        <a class="secondary-button" href="/admin/passes?participantId=<%= item.participantId %>">View participant pass</a>
+                      <% } %>
                       <details class="edit-panel edit-panel-table">
                         <summary>Edit</summary>
                         <form method="post" action="/admin/selections/<%= item.id %>/update" class="stack-form">
@@ -227,17 +445,20 @@
         <% } %>
       </section>
 
-      <section class="panel-card homepage-editor">
+      <details class="panel-card homepage-editor">
+        <summary class="homepage-preview-summary">
+          <span>
+            <strong>Website draft preview</strong>
+            <small>Optional read-only preview. Edit content in Website &amp; branding.</small>
+          </span>
+          <span class="muted-copy">Show preview</span>
+        </summary>
         <div class="panel-card-heading">
           <div>
-            <p class="panel-kicker">Homepage Editor</p>
-            <h2>Click + to edit the public home page</h2>
+            <p class="panel-kicker">Preview</p>
+            <h2>Current homepage draft</h2>
           </div>
-          <span class="homepage-editor-actions">
-            <a class="secondary-button" href="#countdown-fields">Edit timer settings</a>
-            <button type="button" class="primary-button" data-add-sponsor-group>+ Add partner type</button>
-            <span class="muted-copy">Existing images stay unchanged until you replace them.</span>
-          </span>
+          <p class="muted-copy">This preview is for review only. Use the Website &amp; branding form to make changes.</p>
         </div>
         <%
           const draftValue = (key, fallback) =>
@@ -269,8 +490,8 @@
                 <button type="button" class="editor-plus" data-inline-field="hero_eyebrow" aria-label="Edit hero eyebrow">+</button>
               </span>
               <span class="editor-target editor-target-capacity">
-                <strong><%= draftValue('capacity_label', 'TOP 20 TEAMS SHORTLISTED FOR THE FINALE') %></strong>
-                <button type="button" class="editor-plus" data-inline-field="capacity_label" aria-label="Edit capacity label">+</button>
+                <strong><%= draftValue('capacity_label', 'Problem statement selection is open') %></strong>
+                <button type="button" class="editor-plus" data-inline-field="capacity_label" aria-label="Edit hero badge">+</button>
               </span>
               <span class="editor-target editor-target-hero-title">
                 <strong><%= draftValue('hackathon_name', 'Hackathon name') %></strong>
@@ -317,7 +538,7 @@
                 </span>
                 <span class="editor-target editor-target-fact">
                   <span><%= draftValue('registration_fee_label', 'Registration Fee') %>:</span>
-                  <b><%= draftValue('registration_fee', 'Fee') %></b>
+                  <b><%= draftValue('registration_fee', '₹150 / Person') %></b>
                   <button type="button" class="editor-plus" data-inline-field="registration_fee" aria-label="Edit registration fee">+</button>
                 </span>
               </div>
@@ -344,17 +565,16 @@
           </article>
           <article class="homepage-preview-actions">
             <strong>Signup / Login to Select</strong>
-            <span><%= draftValue('selection_window_label', 'Selection Window') %>: <%= teamLimit %> teams per statement</span>
+            <span><%= draftValue('selection_window_label', 'Selection Window') %>: limits set per statement</span>
           </article>
           <article class="homepage-preview-stats">
-            <span>Active statements <b>0</b></span>
-            <span>Total team picks <b>0</b></span>
-            <span>Selection limit <b><%= teamLimit %> / problem</b></span>
+            <span>Active statements <b><%= stats.activeProblems %></b></span>
+            <span>Total team picks <b><%= stats.totalSelections %></b></span>
+            <span>Selection limit <b>Per statement</b></span>
           </article>
           <article class="homepage-preview-image homepage-preview-sponsors">
             <div class="homepage-preview-sponsors-heading">
               <strong>Sponsors &amp; Partners</strong>
-              <button type="button" class="secondary-button" data-add-sponsor-group>+ Add partner type</button>
             </div>
             <span class="editor-target editor-target-image">
               <span class="sponsor-logo-grid">
@@ -405,18 +625,21 @@
             </span>
           </footer>
         </div>
-      </section>
+      </details>
 
-      <section class="panel-card site-settings-panel">
+      <section class="panel-card site-settings-panel" id="site-settings">
         <div class="panel-card-heading">
           <div>
-            <p class="panel-kicker">Configuration</p>
-            <h2>Site Settings</h2>
+            <p class="panel-kicker">Website</p>
+            <h2>Website &amp; branding</h2>
           </div>
         </div>
         <form id="homepage-settings-form" method="post" action="/admin/settings/update" class="stack-form" enctype="multipart/form-data">
-          <p class="muted-copy">Branding changes are saved as a draft. The Studlyf logo remains fixed.</p>
-          <div class="homepage-inline-fields" aria-hidden="true">
+          <p class="muted-copy">Edit the website here. Save a draft, review the preview above, then publish when ready.</p>
+          <div class="site-settings-groups">
+          <details class="settings-group" open>
+            <summary>Event details</summary>
+            <div class="settings-group-fields">
           <label id="branding-fields">
             Hackathon name
             <input type="text" name="hackathon_name" value="<%= settings.hackathon_name_draft || settings.hackathon_name_active || '' %>" required maxlength="160" />
@@ -442,17 +665,27 @@
             <input type="text" name="team_size" value="<%= settings.team_size_draft !== undefined ? settings.team_size_draft : (settings.team_size_active || '') %>" maxlength="80" placeholder="e.g. 3–4 Members" />
           </label>
           <label>
-            Registration fee <span class="muted-copy">(optional)</span>
+            Registration fee <span class="muted-copy">(display only)</span>
             <input type="text" name="registration_fee" value="<%= settings.registration_fee_draft !== undefined ? settings.registration_fee_draft : (settings.registration_fee_active || '') %>" maxlength="80" placeholder="e.g. ₹150 / Person" />
           </label>
+            </div>
+          </details>
+          <details class="settings-group">
+            <summary>Homepage headline and banner</summary>
+            <div class="settings-group-fields">
           <label>
             Hero eyebrow <span class="muted-copy">(optional)</span>
             <input type="text" name="hero_eyebrow" value="<%= settings.hero_eyebrow_draft !== undefined ? settings.hero_eyebrow_draft : (settings.hero_eyebrow_active || '') %>" maxlength="160" placeholder="Innovate • Pitch • Invest • Impact" />
           </label>
           <label>
-            Capacity label <span class="muted-copy">(optional)</span>
-            <input type="text" name="capacity_label" value="<%= settings.capacity_label_draft !== undefined ? settings.capacity_label_draft : (settings.capacity_label_active || '') %>" maxlength="120" placeholder="TOP 20 TEAMS SHORTLISTED FOR THE FINALE" />
+            Hero badge <span class="muted-copy">(optional)</span>
+            <input type="text" name="capacity_label" value="<%= settings.capacity_label_draft !== undefined ? settings.capacity_label_draft : (settings.capacity_label_active || '') %>" maxlength="120" placeholder="Choose a problem statement for your team" />
           </label>
+            </div>
+          </details>
+          <details class="settings-group">
+            <summary>Countdown content</summary>
+            <div class="settings-group-fields">
           <label id="countdown-fields">
             Countdown title <span class="muted-copy">(optional)</span>
             <input type="text" name="countdown_title" value="<%= settings.countdown_title_draft !== undefined ? settings.countdown_title_draft : (settings.countdown_title_active || '') %>" maxlength="160" placeholder="Countdown to launch day" />
@@ -461,6 +694,11 @@
             Countdown description <span class="muted-copy">(optional)</span>
             <textarea name="countdown_description" rows="2" maxlength="300" placeholder="Text shown below the countdown title"><%= settings.countdown_description_draft || settings.countdown_description_active || '' %></textarea>
           </label>
+            </div>
+          </details>
+          <details class="settings-group">
+            <summary>Homepage labels</summary>
+            <div class="settings-group-fields">
           <label>
             Venue card label <span class="muted-copy">(optional)</span>
             <input type="text" name="venue_label" value="<%= settings.venue_label_draft || settings.venue_label_active || '' %>" maxlength="80" />
@@ -482,9 +720,14 @@
             <input type="text" name="per_team_label" value="<%= settings.per_team_label_draft || settings.per_team_label_active || '' %>" maxlength="80" />
           </label>
           <label>
-            Capacity sublabel <span class="muted-copy">(optional)</span>
-            <input type="text" name="limited_label" value="<%= settings.limited_label_draft || settings.limited_label_active || '' %>" maxlength="120" />
+            Selection window label <span class="muted-copy">(optional)</span>
+            <input type="text" name="selection_window_label" value="<%= settings.selection_window_label_draft || settings.selection_window_label_active || '' %>" maxlength="120" />
           </label>
+            </div>
+          </details>
+          <details class="settings-group">
+            <summary>Timer status and target</summary>
+            <div class="settings-group-fields">
           <label>
             Timer label <span class="muted-copy">(optional)</span>
             <input type="text" name="timer_label" value="<%= settings.timer_label_draft || settings.timer_label_active || '' %>" maxlength="120" />
@@ -499,9 +742,15 @@
             <span class="muted-copy">Shown below the countdown while the timer is still running.</span>
           </label>
           <label>
-            Selection window label <span class="muted-copy">(optional)</span>
-            <input type="text" name="selection_window_label" value="<%= settings.selection_window_label_draft || settings.selection_window_label_active || '' %>" maxlength="120" />
+            Countdown target <span class="muted-copy">(IST)</span>
+            <input type="datetime-local" name="countdown_target" value="<%= (settings.countdown_target_draft || settings.countdown_target_active || '2026-11-29T09:00:00+05:30').slice(0, 16) %>" />
+            <span class="muted-copy">The timer uses this date and time after the draft is published.</span>
           </label>
+            </div>
+          </details>
+          <details class="settings-group">
+            <summary>Sponsors and event artwork</summary>
+            <div class="settings-group-fields">
           <label>
             Sponsors heading <span class="muted-copy">(optional)</span>
             <input type="text" name="sponsors_heading" value="<%= settings.sponsors_heading_draft || settings.sponsors_heading_active || '' %>" maxlength="160" />
@@ -521,6 +770,10 @@
             <span class="muted-copy">PNG, JPG, JPEG, or WebP up to 2 MB. Leave empty to keep the current poster; an existing poster is required for publishing.</span>
           </label>
           </div>
+          </details>
+          <details class="settings-group">
+            <summary>Sponsor groups</summary>
+            <div class="settings-group-fields">
           <label id="sponsors-fields">
             Sponsor and partner groups
             <div id="sponsor-groups-editor">
@@ -544,6 +797,11 @@
             <button type="button" class="secondary-button" id="add-sponsor-group">+ Add partner type</button>
             <span class="muted-copy">Create categories such as Hiring Partners or Finance Partners. Add one or many logos to each category.</span>
           </label>
+            </div>
+          </details>
+          <details class="settings-group">
+            <summary>Footer and social links</summary>
+            <div class="settings-group-fields">
           <label>
             Footer organiser text
             <input type="text" name="organised_by" value="<%= settings.organised_by_draft !== undefined ? settings.organised_by_draft : (settings.organised_by_active || 'Organised by') %>" maxlength="80" placeholder="Organised by" />
@@ -557,109 +815,104 @@
             <input type="text" name="brand_separator" value="<%= settings.brand_separator_draft !== undefined ? settings.brand_separator_draft : (settings.brand_separator_active || '×') %>" maxlength="12" placeholder="×" />
           </label>
           <label>
-            Countdown target <span class="muted-copy">(IST)</span>
-            <input type="datetime-local" name="countdown_target" value="<%= (settings.countdown_target_draft || settings.countdown_target_active || '2026-11-29T09:00:00+05:30').slice(0, 16) %>" />
-            <span class="muted-copy">The timer uses this date and time after the draft is published.</span>
-          </label>
-          <label>
             WhatsApp URL <span class="muted-copy">(optional)</span>
-            <input type="url" name="whatsapp_url" value="<%= settings.whatsapp_url || '' %>" placeholder="https://wa.me/..." />
+            <input type="url" name="whatsapp_url" value="<%= settings.whatsapp_url_draft || settings.whatsapp_url_active || '' %>" placeholder="https://wa.me/..." />
           </label>
           <label>
             LinkedIn URL <span class="muted-copy">(optional)</span>
-            <input type="url" name="linkedin_url" value="<%= settings.linkedin_url || '' %>" placeholder="https://linkedin.com/in/..." />
+            <input type="url" name="linkedin_url" value="<%= settings.linkedin_url_draft || settings.linkedin_url_active || '' %>" placeholder="https://linkedin.com/in/..." />
           </label>
           <label>
             Instagram URL <span class="muted-copy">(optional)</span>
-            <input type="url" name="instagram_url" value="<%= settings.instagram_url || '' %>" placeholder="https://instagram.com/..." />
+            <input type="url" name="instagram_url" value="<%= settings.instagram_url_draft || settings.instagram_url_active || '' %>" placeholder="https://instagram.com/..." />
           </label>
-          <button type="submit" class="primary-button">Save Branding Draft</button>
+            </div>
+          </details>
+          </div>
+          <button type="submit" class="primary-button">Save website draft</button>
         </form>
         <form method="post" action="/admin/settings/publish" class="inline-form">
-          <button type="submit" class="secondary-button">Publish Branding</button>
+          <button type="submit" class="secondary-button">Publish website</button>
           <span class="muted-copy">Published: <%= settings.hackathon_name_active || 'Venture Capital Hackathon' %> · <%= settings.college_name_active || 'Malla Reddy University' %></span>
         </form>
         <form method="post" action="/admin/settings/revert" class="inline-form">
-          <button type="submit" class="secondary-button" onclick="return confirm('Revert all unpublished draft changes to the currently published values?')">Revert Draft</button>
-          <span class="muted-copy">Discard unpublished edits and restore the published values.</span>
+          <button type="submit" class="secondary-button" onclick="return confirm('Discard website draft changes?')">Discard website draft</button>
+          <span class="muted-copy">Pass settings have their own save and publish controls.</span>
         </form>
       </section>
 
-      <section class="manage-section">
-        <div class="section-heading">
+      <section class="panel-card hackathon-cycle-panel" id="hackathon-lifecycle">
+        <div class="panel-card-heading">
           <div>
-            <p class="eyebrow">Manage Statements</p>
-            <h2>Edit or remove uploaded problems</h2>
+            <p class="panel-kicker">Event lifecycle</p>
+            <h2>Prepare for your next hackathon</h2>
           </div>
         </div>
+        <p class="muted-copy">
+          Starting a new cycle saves a private archive of participant contact details, problem selections, passes, check-ins, problem statements, and current website settings. Password hashes and QR tokens are not included. Live participant accounts and problem statements are then cleared; admin accounts, uploaded images, homepage content, and pass design remain available for editing.
+        </p>
+        <p class="muted-copy">
+          After starting, update Website &amp; branding and the pass event details, add the new problem statements, then publish the updated site.
+        </p>
 
-        <div class="manage-grid">
-          <% problems.forEach((problem, index) => { %>
-            <article class="manage-card">
-              <div class="problem-card-heading">
-                <div class="problem-top">
-                  <span class="pill"><%= problem.domain %></span>
-                  <span class="pill pill-<%= Number(problem.isActive) === 1 ? "success" : "muted" %>">
-                    <%= Number(problem.isActive) === 1 ? "Active" : "Hidden" %>
-                  </span>
+        <details class="settings-group hackathon-start-details">
+          <summary>Archive this hackathon and start fresh</summary>
+          <form method="post" action="/admin/hackathon/start-new" class="stack-form">
+            <label>
+              <span>Type <code>START NEW HACKATHON</code> to confirm</span>
+              <input
+                type="text"
+                name="confirmation"
+                required
+                pattern="START NEW HACKATHON"
+                autocomplete="off"
+                spellcheck="false"
+              />
+            </label>
+            <button type="submit" class="danger-button">
+              Archive current hackathon &amp; start fresh
+            </button>
+          </form>
+        </details>
+
+        <div class="hackathon-archive-list">
+          <h3>Previous hackathon archives</h3>
+          <% if (hackathonArchives.length === 0) { %>
+            <p class="muted-copy">No hackathon archives yet.</p>
+          <% } else { %>
+            <% hackathonArchives.forEach((archive) => { %>
+              <article class="summary-row">
+                <div>
+                  <strong><%= archive.eventName %></strong>
+                  <small>
+                    <%= new Date(archive.archivedAt).toLocaleString("en-IN", { timeZone: eventTimeZone }) %>
+                    · <%= archive.participantCount %> participants
+                    · <%= archive.selectionCount %> selections
+                    · <%= archive.problemCount %> problem statements
+                    · <%= archive.passCount %> passes
+                  </small>
                 </div>
-                <h3><%= index + 1 %>. <%= problem.title %></h3>
-              </div>
-
-              <p class="problem-lead"><%= problem.problemStatement || problem.description %></p>
-
-
-              <div class="availability-block compact">
-                <div class="availability-copy">
-                  <strong><%= problem.teamCount %>/<%= teamLimit %> teams selected</strong>
-                  <span>Updated automatically from the database</span>
-                </div>
-              </div>
-
-              <div class="manage-card-actions">
-                <details class="edit-panel">
-                  <summary>Edit this problem</summary>
-                  <form method="post" action="/admin/problems/<%= problem.id %>/update" class="stack-form">
-                    <label>
-                      Title
-                      <input type="text" name="title" value="<%= problem.title %>" required />
-                    </label>
-                    <label>
-                      Domain
-                      <select name="domain" required>
-                        <% domains.forEach((domain) => { %>
-                          <option value="<%= domain %>" <%= domain === problem.domain ? "selected" : "" %>><%= domain %></option>
-                        <% }) %>
-                      </select>
-                    </label>
-                    <label>
-                      Description of Problem
-                      <textarea name="description" rows="6" required><%= problem.problemStatement || problem.description %></textarea>
-                    </label>
-                    <label class="checkbox-row">
-                      <input type="checkbox" name="isActive" value="1" <%= Number(problem.isActive) === 1 ? "checked" : "" %> />
-                      Keep this problem visible on the public portal
-                    </label>
-                    <button type="submit" class="primary-button">Save Changes</button>
-                  </form>
-                </details>
-
-                <form method="post" action="/admin/problems/<%= problem.id %>/delete">
-                  <button type="submit" class="danger-button" onclick="return confirm('Delete this problem statement?')">Delete Problem</button>
-                </form>
-              </div>
-            </article>
-          <% }) %>
+                <a class="secondary-button" href="/admin/hackathon-archives/<%= archive.id %>/download">
+                  Download JSON archive
+                </a>
+              </article>
+            <% }) %>
+          <% } %>
+          <p class="muted-copy">Archives contain participant personal data. Store downloaded files securely.</p>
         </div>
       </section>
+
     </div>
     <script src="/scripts/app.js?v=<%= assetVersion %>"></script>
     <script>
       (() => {
         const sponsorGroupsEditor = document.querySelector("#sponsor-groups-editor");
         const addSponsorGroup = document.querySelector("#add-sponsor-group");
+        const form = document.querySelector("#homepage-settings-form");
+
+        if (!sponsorGroupsEditor || !addSponsorGroup || !form) return;
+
         const createSponsorGroup = () => {
-          if (!sponsorGroupsEditor) return;
           const index = sponsorGroupsEditor.querySelectorAll("[data-sponsor-group]").length;
           const group = document.createElement("div");
           group.className = "sponsor-group-editor";
@@ -673,108 +926,27 @@
             <input type="file" name="sponsor_group_${index}" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" multiple />
           `;
           sponsorGroupsEditor.appendChild(group);
-          group.querySelector("[data-delete-sponsor-group]").addEventListener("click", () => group.remove());
           group.scrollIntoView({ behavior: "smooth", block: "center" });
           group.querySelector('input[name="sponsor_group_title"]').focus();
         };
+
         addSponsorGroup?.addEventListener("click", createSponsorGroup);
-        document.querySelectorAll("[data-add-sponsor-group]").forEach((button) => {
-          button.addEventListener("click", () => {
-            document.querySelector("#sponsors-fields")?.scrollIntoView({ behavior: "smooth", block: "start" });
-            createSponsorGroup();
-          });
-        });
-        const form = document.querySelector("#homepage-settings-form");
-        const popover = document.querySelector("[data-inline-editor]");
-        const input = popover?.querySelector("[data-inline-editor-input]");
-        const title = popover?.querySelector("[data-inline-editor-title]");
-        const status = popover?.querySelector("[data-inline-editor-status]");
-        let activeField = null;
-        let activeFile = null;
 
-        if (!form || !popover || !input) return;
+        sponsorGroupsEditor.addEventListener("click", (event) => {
+          const button = event.target.closest("[data-delete-sponsor-group]");
+          if (!button) return;
 
-        document.querySelectorAll("[data-delete-sponsor-group]").forEach((button) => {
-          button.addEventListener("click", () => {
-            const group = button.closest("[data-sponsor-group]");
-            const index = Array.from(sponsorGroupsEditor.querySelectorAll("[data-sponsor-group]")).indexOf(group);
-            if (!group || !window.confirm("Delete this partner type and its logos from the draft?")) return;
-            const marker = document.createElement("input");
-            marker.type = "hidden";
-            marker.name = "sponsor_group_delete";
-            marker.value = String(index);
-            form.appendChild(marker);
-            group.hidden = true;
-          });
-        });
+          const group = button.closest("[data-sponsor-group]");
+          const groups = Array.from(sponsorGroupsEditor.querySelectorAll("[data-sponsor-group]"));
+          const index = groups.indexOf(group);
+          if (!group || !window.confirm("Delete this partner type and its logos from the draft?")) return;
 
-        const showEditor = (button, fieldName) => {
-          activeField = fieldName;
-          activeFile = null;
-          const field = form.elements[fieldName];
-          title.textContent = `Edit ${fieldName.replaceAll("_", " ")}`;
-          input.type = "text";
-          input.value = field?.value || "";
-          input.hidden = false;
-          status.textContent = "Changes are saved as a draft and published separately.";
-          popover.hidden = false;
-          (button.closest("article, footer") || button.parentElement).appendChild(popover);
-          input.focus();
-          input.select();
-        };
-
-        const showFilePicker = (button, fieldName) => {
-          activeField = null;
-          activeFile = fieldName;
-          const fileInput = form.elements[fieldName];
-          if (!fileInput) return;
-          title.textContent = `Replace ${fieldName.replaceAll("_", " ")}`;
-          input.hidden = true;
-          status.textContent = "Choose a replacement image. The current image stays until you save the draft.";
-          popover.hidden = false;
-          (button.closest("article, footer") || button.parentElement).appendChild(popover);
-          fileInput.click();
-        };
-
-        document.querySelectorAll("[data-inline-field]").forEach((button) => {
-          button.addEventListener("click", () => showEditor(button, button.dataset.inlineField));
-        });
-        document.querySelectorAll("[data-inline-file]").forEach((button) => {
-          button.addEventListener("click", () => showFilePicker(button, button.dataset.inlineFile));
-        });
-
-        form.querySelectorAll('input[type="file"]').forEach((fileInput) => {
-          fileInput.addEventListener("change", () => {
-            if (!fileInput.files[0]) return;
-            const preview = document.querySelector(`[data-preview-for="${fileInput.name}"]`);
-            if (preview) preview.src = URL.createObjectURL(fileInput.files[0]);
-            const dimensions = document.querySelector(`[data-dimensions-for="${fileInput.name}"]`);
-            if (dimensions) {
-              const image = new Image();
-              image.onload = () => {
-                dimensions.textContent = `Selected size: ${image.naturalWidth} × ${image.naturalHeight} px`;
-              };
-              image.src = URL.createObjectURL(fileInput.files[0]);
-            }
-            status.textContent = `${fileInput.files[0].name} selected. Click Save draft to keep it.`;
-          });
-        });
-
-        popover.querySelector("[data-inline-editor-cancel]").addEventListener("click", () => {
-          popover.hidden = true;
-          activeField = null;
-          activeFile = null;
-        });
-
-        popover.querySelector("[data-inline-editor-save]").addEventListener("click", () => {
-          if (activeField) {
-            form.elements[activeField].value = input.value;
-          }
-          if (activeFile && !form.elements[activeFile].files[0]) {
-            status.textContent = "Choose an image first.";
-            return;
-          }
-          form.requestSubmit();
+          const marker = document.createElement("input");
+          marker.type = "hidden";
+          marker.name = "sponsor_group_delete";
+          marker.value = String(index);
+          form.appendChild(marker);
+          group.hidden = true;
         });
       })();
     </script>

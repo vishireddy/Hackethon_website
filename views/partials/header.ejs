@@ -1,22 +1,44 @@
-<header class="site-header">
-  <a href="/" class="brand brand-duo">
-    <span class="brand-stack">
-      <span class="brand-highlight">Hosted By</span>
-      <span class="brand-logos">
-        <img src="<%= (settings && settings.college_logo_active) || '/images/Malla_reddy_University_logo.png' %>?v=<%= assetVersion %>" alt="<%= (settings && settings.college_name_active) || 'College' %> logo" class="header-logo college-logo" />
-        <span class="brand-x">×</span>
-        <img src="/images/studlyf-logo.jpeg?v=<%= assetVersion %>" alt="Studlyf logo" class="header-logo" />
+<% if (admin && currentPath && currentPath.startsWith("/admin")) { %>
+  <header class="admin-topbar">
+    <a class="admin-topbar-brand" href="/admin">
+      <span class="admin-topbar-mark">H</span>
+      <span>
+        <strong><%= settings?.hackathon_name_active || "Hackathon" %></strong>
+        <small>Event admin</small>
       </span>
-    </span>
-    <span class="brand-copy">
-      <strong><%= (settings && settings.hackathon_name_active) || 'Venture Capital Hackathon' %></strong>
-      <small><%= (settings && settings.college_name_active) || 'Malla Reddy University' %></small>
-    </span>
-  </a>
+    </a>
+    <div class="admin-topbar-breadcrumb">
+      <span>Admin</span><span aria-hidden="true">/</span><span>Workspace</span><span aria-hidden="true">/</span>
+      <strong><%= title || "Overview" %></strong>
+    </div>
+    <div class="admin-topbar-actions">
+      <a class="admin-topbar-preview" href="/" target="_blank" rel="noopener noreferrer">Preview site ↗</a>
+      <form method="post" action="/admin/logout">
+        <button type="submit" class="admin-topbar-logout">Log out</button>
+      </form>
+    </div>
+  </header>
+  <%- include("admin-sidebar", { homepageEditor: false }) %>
+<% } else { %>
+  <header class="site-header">
+    <a href="/" class="brand brand-duo">
+      <span class="brand-stack">
+        <span class="brand-highlight">Hosted By</span>
+        <span class="brand-logos">
+          <img src="<%= (settings && settings.college_logo_active) || '/images/Malla_reddy_University_logo.png' %>?v=<%= assetVersion %>" alt="<%= (settings && settings.college_name_active) || 'College' %> logo" class="header-logo college-logo" />
+          <span class="brand-x">×</span>
+          <img src="/images/studlyf-logo.jpeg?v=<%= assetVersion %>" alt="Studlyf logo" class="header-logo" />
+        </span>
+      </span>
+      <span class="brand-copy">
+        <strong><%= (settings && settings.hackathon_name_active) || 'Venture Capital Hackathon' %></strong>
+        <small><%= (settings && settings.college_name_active) || 'Malla Reddy University' %></small>
+      </span>
+    </a>
 
   <% if (admin) { %>
     <nav class="site-nav">
-      <a href="/admin">Admin Dashboard</a>
+      <a href="/admin">Admin console</a>
       <form method="post" action="/admin/logout">
         <button type="submit" class="nav-button">Logout</button>
       </form>
@@ -30,13 +52,17 @@
       </form>
     </nav>
   <% } else { %>
+    <% const registrationIsOpen = !settings || settings.registration_open !== "false"; %>
     <nav class="site-nav">
-      <div class="header-status">
-        <span class="header-dot"></span>
-        <span>Participant selection is live</span>
+      <div class="header-status <%= registrationIsOpen ? 'is-open' : 'is-closed' %>">
+        <span class="header-dot <%= registrationIsOpen ? '' : 'is-closed' %>"></span>
+        <span><%= registrationIsOpen ? "Participant registration is open" : "Registrations are closed" %></span>
       </div>
       <button type="button" class="nav-button nav-link-button" data-open-login>Login</button>
-      <button type="button" class="nav-button" data-open-signup>Signup</button>
+      <% if (registrationIsOpen) { %>
+        <button type="button" class="nav-button" data-open-signup>Signup</button>
+      <% } %>
     </nav>
   <% } %>
-</header>
+  </header>
+<% } %>

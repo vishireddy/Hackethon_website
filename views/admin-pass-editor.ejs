@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><%= title %></title>
+    <link rel="stylesheet" href="/styles/main.css?v=<%= assetVersion %>" />
+  </head>
+  <body class="admin-console-page">
+    <div class="app-shell">
+      <%- include("partials/header") %>
+      <%- include("partials/flash") %>
+
+      <main class="admin-passes-page">
+        <div class="admin-page-heading">
+          <div>
+            <p class="panel-kicker">Participant pass editor</p>
+            <h1>Edit pass</h1>
+            <p class="muted-copy">Draft edits remain private. Only publishing changes the participant's pass or PDF.</p>
+          </div>
+          <div class="hero-actions">
+            <a class="secondary-button" href="/admin/passes?participantId=<%= row.participantId %>">Back to passes</a>
+            <a class="secondary-button" href="/admin/passes/<%= row.participantId %>/preview?version=published">View published</a>
+          </div>
+        </div>
+
+        <% if (isCheckedIn) { %>
+          <div class="pass-warning">This pass has already been checked in. Its details are locked.</div>
+        <% } %>
+
+        <div class="pass-edit-layout">
+          <form
+            class="panel-card pass-edit-form"
+            method="post"
+            action="/admin/passes/<%= row.participantId %>/update"
+            enctype="multipart/form-data"
+          >
+            <section class="pass-form-section">
+              <p class="panel-kicker">Participant details</p>
+              <div class="pass-form-grid">
+                <label>Participant name
+                  <input type="text" name="participantName" maxlength="120" value="<%= passData.participantName %>" <%= isCheckedIn ? "disabled" : "" %> />
+                </label>
+                <label>Team
+                  <input type="text" name="teamName" maxlength="160" value="<%= passData.teamName %>" <%= isCheckedIn ? "disabled" : "" %> />
+                </label>
+                <label>Role
+                  <input type="text" name="role" maxlength="80" value="<%= passData.role %>" <%= isCheckedIn ? "disabled" : "" %> />
+                </label>
+                <label>Delivery email
+                  <input type="email" name="deliveryEmail" maxlength="254" value="<%= passData.deliveryEmail %>" <%= isCheckedIn ? "disabled" : "" %> />
+                </label>
+              </div>
+              <p class="muted-copy">These pass-display overrides do not change registration details or login credentials.</p>
+            </section>
+
+            <section class="pass-form-section">
+              <p class="panel-kicker">Event details</p>
+              <div class="pass-form-grid">
+                <label>Event name
+                  <input type="text" name="eventName" maxlength="160" value="<%= passData.template.eventName %>" <%= isCheckedIn ? "disabled" : "" %> />
+                </label>
+                <label>Date
+                  <input type="text" name="eventDate" maxlength="100" placeholder="Use the configured event date" value="<%= passData.template.eventDate %>" <%= isCheckedIn ? "disabled" : "" %> />
+                </label>
+                <label>Time
+                  <input type="text" name="eventTime" maxlength="80" placeholder="e.g. 9:00 AM" value="<%= passData.template.eventTime %>" <%= isCheckedIn ? "disabled" : "" %> />
+                </label>
+                <label>Time zone
+                  <input type="text" name="timezone" maxlength="80" value="<%= passData.template.timezone %>" <%= isCheckedIn ? "disabled" : "" %> />
+                </label>
+                <label class="form-span-two">Venue
+                  <input type="text" name="eventVenue" maxlength="200" value="<%= passData.template.eventVenue %>" <%= isCheckedIn ? "disabled" : "" %> />
+                </label>
+                <label class="form-span-two">Entry instructions
+                  <textarea name="entryInstructions" rows="3" maxlength="500" <%= isCheckedIn ? "disabled" : "" %>><%= passData.template.entryInstructions %></textarea>
+                </label>
+              </div>
+            </section>
+
+            <section class="pass-form-section">
+              <p class="panel-kicker">Pass branding</p>
+              <div class="pass-form-grid">
+                <label>Pass title
+                  <input type="text" name="title" maxlength="100" value="<%= passData.template.title %>" <%= isCheckedIn ? "disabled" : "" %> />
+                </label>
+                <label>Short message
+                  <input type="text" name="subtitle" maxlength="200" value="<%= passData.template.subtitle %>" <%= isCheckedIn ? "disabled" : "" %> />
+                </label>
+                <label>Accent color
+                  <input type="color" name="accentColor" value="<%= passData.template.accentColor %>" <%= isCheckedIn ? "disabled" : "" %> />
+                </label>
+                <label>Background color
+                  <input type="color" name="backgroundColor" value="<%= passData.template.backgroundColor %>" <%= isCheckedIn ? "disabled" : "" %> />
+                </label>
+                <label class="form-span-two">Approved event logo
+                  <input type="file" name="passLogo" accept=".png,.jpg,.jpeg,image/png,image/jpeg" <%= isCheckedIn ? "disabled" : "" %> />
+                  <small>PNG or JPG, maximum 2 MB. Uploaded logos stay private until a pass using them is published.</small>
+                </label>
+                <% if (logoUrl) { %>
+                  <div class="pass-current-logo form-span-two">
+                    <img src="<%= logoUrl %>" alt="Current pass logo" />
+                    <label class="checkbox-row">
+                      <input type="checkbox" name="removeLogo" value="1" <%= isCheckedIn ? "disabled" : "" %> />
+                      Remove logo from this pass
+                    </label>
+                  </div>
+                <% } %>
+              </div>
+            </section>
+
+            <div class="pass-edit-actions">
+              <% if (!isCheckedIn) { %>
+                <p class="muted-copy">Preview saves these changes as a private draft. Publish saves and makes them visible to the participant; you do not need to save first.</p>
+                <button class="secondary-button" type="submit" name="intent" value="save">Save draft</button>
+                <button class="secondary-button" type="submit" name="intent" value="preview">Preview draft</button>
+                <button class="primary-button" type="submit" name="intent" value="publish">Publish pass</button>
+              <% } %>
+            </div>
+          </form>
+
+          <aside class="panel-card pass-edit-aside">
+            <p class="panel-kicker">Pass identity</p>
+            <h2><%= row.pass.passId %></h2>
+            <p class="muted-copy">Ordinary content changes keep this pass ID and its QR identity stable.</p>
+            <div class="pass-edit-meta">
+              <span>Current status</span>
+              <strong><%= row.pass.checkedInAt ? "Checked in" : row.pass.status.replaceAll("_", " ") %></strong>
+              <span>Published version</span>
+              <strong><%= row.pass.publishedVersion || "Not published" %></strong>
+            </div>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>

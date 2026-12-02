@@ -1,0 +1,48 @@
+<%
+  const isHomepageEditor = homepageEditor === true;
+  const sidebarClass = isHomepageEditor ? "homepage-editor-sidebar" : "admin-sidebar";
+  const navLinkClass = isHomepageEditor ? "homepage-editor-sidebar-link" : "admin-sidebar-link";
+  const activePath = currentPath || "";
+  const activePage = (path) => activePath === path;
+%>
+<aside class="<%= sidebarClass %>">
+  <nav aria-label="Admin navigation">
+    <a href="/admin" class="<%= navLinkClass %> <%= activePage('/admin') ? (isHomepageEditor ? 'active' : 'is-active') : '' %>">Overview</a>
+    <a href="/admin#participant-selections" class="<%= navLinkClass %>">Teams</a>
+    <a href="/admin#manage-statements" class="<%= navLinkClass %>">Problem statements</a>
+    <a href="/admin/homepage" class="<%= navLinkClass %> <%= activePage('/admin/homepage') ? (isHomepageEditor ? 'active' : 'is-active') : '' %>" <%= activePage('/admin/homepage') ? 'aria-current="page"' : '' %>>Homepage</a>
+    <a href="/admin#site-settings" class="<%= navLinkClass %>">Settings</a>
+  </nav>
+
+  <% if (isHomepageEditor) { %>
+    <div class="homepage-editor-divider"></div>
+    <p class="homepage-editor-nav-label">Page sections</p>
+    <a href="#edit-hero" class="homepage-editor-section-link" data-editor-section="edit-hero">01 <span>Hero &amp; poster</span></a>
+    <a href="#edit-event-details" class="homepage-editor-section-link" data-editor-section="edit-event-details">02 <span>Event details</span></a>
+    <a href="#edit-countdown" class="homepage-editor-section-link" data-editor-section="edit-countdown">03 <span>Countdown timer</span></a>
+    <a href="#edit-problem-board" class="homepage-editor-section-link" data-editor-section="edit-problem-board">04 <span>Problem board</span></a>
+    <a href="#edit-selection-steps" class="homepage-editor-section-link" data-editor-section="edit-selection-steps">05 <span>How selection works</span></a>
+    <a href="#edit-sponsors" class="homepage-editor-section-link" data-editor-section="edit-sponsors">06 <span>Sponsors &amp; partners</span></a>
+    <a href="#edit-institutions" class="homepage-editor-section-link" data-editor-section="edit-institutions">07 <span>Featured institutions</span></a>
+    <a href="#edit-professionals" class="homepage-editor-section-link" data-editor-section="edit-professionals">08 <span>Professionals &amp; alumni</span></a>
+    <a href="#edit-footer" class="homepage-editor-section-link" data-editor-section="edit-footer">09 <span>Footer &amp; socials</span></a>
+  <% } %>
+
+  <% if (!isHomepageEditor) { %>
+    <div class="admin-sidebar-divider"></div>
+    <p class="admin-sidebar-label">Management</p>
+    <a href="/admin/passes" class="admin-sidebar-link <%= activePath.startsWith('/admin/passes') && activePath !== '/admin/passes/scan' ? 'is-active' : '' %>">Participant passes</a>
+    <a href="/admin/passes/scan" class="admin-sidebar-link <%= activePage('/admin/passes/scan') ? 'is-active' : '' %>">QR scanner</a>
+    <a href="/admin/account" class="admin-sidebar-link <%= activePage('/admin/account') ? 'is-active' : '' %>">Admin account</a>
+  <% } %>
+
+  <div class="<%= isHomepageEditor ? 'homepage-editor-sidebar-note' : 'admin-sidebar-note' %>">
+    <% if (isHomepageEditor) { %>
+      <strong>Your changes stay private.</strong>
+      <span>Save a draft, review it, then publish when ready.</span>
+    <% } else { %>
+      <strong>Admin workspace</strong>
+      <span>Manage event content, participants, and check-in.</span>
+    <% } %>
+  </div>
+</aside>

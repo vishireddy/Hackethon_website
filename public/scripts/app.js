@@ -15,9 +15,7 @@ const selectionRows = Array.from(document.querySelectorAll("[data-selection-row]
 const selectionEmptyState = document.getElementById("selection-empty-state");
 const signupModal = document.getElementById("signup-modal");
 const loginModal = document.getElementById("login-modal");
-const posterModal = document.getElementById("poster-modal");
 const authModalKey = "codequest_auth_modal";
-const posterModalKey = "ai_hackathon_poster_seen";
 const countdown = document.querySelector("[data-countdown]");
 
 let activeDomain = "All";
@@ -31,7 +29,11 @@ document.querySelectorAll("[data-open-selection]").forEach((button) => {
     problemIdInput.value = button.dataset.problemId;
     modalTitle.textContent = button.dataset.problemTitle;
     modalDomain.textContent = button.dataset.problemDomain;
-    modalCount.textContent = `${button.dataset.problemCount}/5 teams selected`;
+    const teamCount = Number(button.dataset.problemCount);
+    const teamLabel = teamCount === 1 ? "team" : "teams";
+    modalCount.textContent = button.dataset.problemLimit
+      ? `${teamCount}/${button.dataset.problemLimit} teams selected`
+      : `${teamCount} ${teamLabel} selected · no limit`;
     modal.showModal();
   });
 });
@@ -56,10 +58,63 @@ document.querySelectorAll("[data-open-login]").forEach((button) => {
   });
 });
 
-document.querySelectorAll("[data-open-poster]").forEach((button) => {
-  button.addEventListener("click", () => {
-    openPosterModal({ remember: false });
-  });
+document.querySelectorAll("[data-print-pass]").forEach((button) => {
+  button.addEventListener("click", () => window.print());
+});
+
+const passPreview = document.querySelector("[data-pass-preview]");
+const passTitleInput = document.getElementById("pass-title-input");
+const passSubtitleInput = document.getElementById("pass-subtitle-input");
+const passAccentInput = document.getElementById("pass-accent-input");
+const passBackgroundInput = document.getElementById("pass-background-input");
+const passArtworkInput = document.getElementById("pass-artwork-input");
+const passPreviewImage = document.querySelector("[data-pass-preview-image]");
+const passPreviewTitle = document.querySelector("[data-pass-preview-title]");
+const passPreviewSubtitle = document.querySelector("[data-pass-preview-subtitle]");
+const removePassArtworkInput = document.querySelector('input[name="remove_pass_artwork"]');
+let passPreviewArtworkUrl = null;
+
+passTitleInput?.addEventListener("input", () => {
+  if (passPreviewTitle) {
+    passPreviewTitle.textContent = passTitleInput.value || "PARTICIPANT PASS";
+  }
+});
+
+passSubtitleInput?.addEventListener("input", () => {
+  if (passPreviewSubtitle) {
+    passPreviewSubtitle.textContent = passSubtitleInput.value || "Present this pass at event check-in.";
+  }
+});
+
+passAccentInput?.addEventListener("input", () => {
+  passPreview?.style.setProperty("--pass-accent", passAccentInput.value);
+});
+
+passBackgroundInput?.addEventListener("input", () => {
+  passPreview?.style.setProperty("--pass-background", passBackgroundInput.value);
+});
+
+passArtworkInput?.addEventListener("change", () => {
+  const file = passArtworkInput.files?.[0];
+  if (!file || !passPreviewImage) {
+    return;
+  }
+
+  if (passPreviewArtworkUrl) {
+    URL.revokeObjectURL(passPreviewArtworkUrl);
+  }
+  passPreviewArtworkUrl = URL.createObjectURL(file);
+  passPreviewImage.src = passPreviewArtworkUrl;
+});
+
+removePassArtworkInput?.addEventListener("change", () => {
+  if (!passPreviewImage || passArtworkInput?.files?.length) {
+    return;
+  }
+
+  passPreviewImage.src = removePassArtworkInput.checked
+    ? passPreviewImage.dataset.passFallbackImage
+    : passPreviewImage.dataset.passDraftImage || passPreviewImage.dataset.passFallbackImage;
 });
 
 document.querySelectorAll("[data-close-signup]").forEach((button) => {
@@ -71,12 +126,6 @@ document.querySelectorAll("[data-close-signup]").forEach((button) => {
 document.querySelectorAll("[data-close-login]").forEach((button) => {
   button.addEventListener("click", () => {
     closeLoginModal();
-  });
-});
-
-document.querySelectorAll("[data-close-poster]").forEach((button) => {
-  button.addEventListener("click", () => {
-    closePosterModal();
   });
 });
 
@@ -98,12 +147,6 @@ loginModal?.addEventListener("click", (event) => {
   }
 });
 
-posterModal?.addEventListener("click", (event) => {
-  if (event.target === posterModal) {
-    closePosterModal();
-  }
-});
-
 if (signupModal?.dataset.authAutoOpen === "true" || loginModal?.dataset.loginAutoOpen === "true") {
   window.requestAnimationFrame(() => {
     const savedModal = sessionStorage.getItem(authModalKey);
@@ -113,12 +156,6 @@ if (signupModal?.dataset.authAutoOpen === "true" || loginModal?.dataset.loginAut
     }
 
     openSignupModal();
-  });
-}
-
-if (posterModal) {
-  window.requestAnimationFrame(() => {
-    openPosterModal({ remember: false });
   });
 }
 
@@ -219,28 +256,6 @@ function closeLoginModal() {
   if (loginModal?.open) {
     loginModal.close();
   }
-}
-
-function openPosterModal({ remember } = { remember: true }) {
-  if (!posterModal) {
-    return;
-  }
-
-  if (remember) {
-    sessionStorage.setItem(posterModalKey, "true");
-  }
-
-  if (!posterModal.open) {
-    posterModal.showModal();
-  }
-}
-
-function closePosterModal() {
-  if (posterModal?.open) {
-    posterModal.close();
-  }
-
-  sessionStorage.setItem(posterModalKey, "true");
 }
 
 function initializeCountdown() {

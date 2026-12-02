@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><%= title %></title>
+    <link rel="stylesheet" href="/styles/main.css?v=<%= assetVersion %>" />
+  </head>
+  <body class="admin-console-page">
+    <div class="app-shell">
+      <%- include("partials/header") %>
+      <%- include("partials/flash") %>
+      <main class="admin-passes-page admin-account-page">
+        <div class="admin-page-heading">
+          <div>
+            <p class="panel-kicker">Security</p>
+            <h1>Admin account</h1>
+            <p class="muted-copy">Change the username and password used to access this dashboard.</p>
+          </div>
+          <a class="secondary-button" href="/admin">Back to dashboard</a>
+        </div>
+        <section class="panel-card admin-account-card">
+          <form method="post" action="/admin/account" class="stack-form">
+            <input type="hidden" name="csrfToken" value="<%= csrfToken %>" />
+            <label>
+              Admin username
+              <input type="text" name="username" value="<%= currentUsername %>" minlength="3" maxlength="120" autocomplete="username" required />
+            </label>
+            <label>
+              Current password
+              <input type="password" name="currentPassword" autocomplete="current-password" required />
+            </label>
+            <label>
+              New password
+              <input type="password" name="newPassword" minlength="12" maxlength="72" autocomplete="new-password" required />
+              <small>Use at least 12 characters. Passwords are stored as bcrypt hashes.</small>
+            </label>
+            <label>
+              Confirm new password
+              <input type="password" name="confirmPassword" minlength="12" maxlength="72" autocomplete="new-password" required />
+            </label>
+            <button type="submit" class="primary-button">Update admin login</button>
+          </form>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

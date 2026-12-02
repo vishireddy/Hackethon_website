@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><%= title %></title>
+    <link rel="stylesheet" href="/styles/main.css?v=<%= assetVersion %>" />
+  </head>
+  <body class="admin-console-page">
+    <div class="app-shell">
+      <%- include("partials/header") %>
+      <%- include("partials/flash") %>
+
+      <main class="admin-passes-page">
+        <div class="admin-page-heading">
+          <div>
+            <p class="panel-kicker">Admin · Participants</p>
+            <h1>Participant passes</h1>
+            <p class="muted-copy">Every participant receives a downloadable pass after selecting a problem statement. Manage pass details or check attendees in here.</p>
+          </div>
+          <div class="pass-action-grid">
+            <a class="primary-button" href="/admin/passes/scan">Scan QR</a>
+            <a class="secondary-button" href="/admin">Back to dashboard</a>
+          </div>
+        </div>
+
+        <section class="stat-grid pass-summary-grid" aria-label="Pass totals">
+          <article class="stat-card"><span>Participants with selections</span><strong><%= totals.participants %></strong></article>
+          <article class="stat-card"><span>Active passes</span><strong><%= totals.active %></strong></article>
+          <article class="stat-card"><span>Checked in</span><strong><%= totals.checkedIn %></strong></article>
+          <article class="stat-card"><span>Revoked</span><strong><%= totals.revoked %></strong></article>
+        </section>
+
+        <section class="panel-card pass-manager-panel">
+          <form class="pass-filter-form" method="get" action="/admin/passes">
+            <label>
+              Search participants
+              <input
+                type="search"
+                name="q"
+                value="<%= filters.q %>"
+                placeholder="Name, team, email, or pass ID"
+              />
+            </label>
+            <label>
+              Pass status
+              <select name="status">
+                <option value="all" <%= filters.status === "all" ? "selected" : "" %>>All statuses</option>
+                <option value="not_issued" <%= filters.status === "not_issued" ? "selected" : "" %>>Not issued</option>
+                <option value="draft" <%= filters.status === "draft" ? "selected" : "" %>>Draft</option>
+                <option value="active" <%= filters.status === "active" ? "selected" : "" %>>Active</option>
+                <option value="checked_in" <%= filters.status === "checked_in" ? "selected" : "" %>>Checked in</option>
+                <option value="revoked" <%= filters.status === "revoked" ? "selected" : "" %>>Revoked</option>
+              </select>
+            </label>
+            <button type="submit" class="primary-button">Apply filters</button>
+            <a class="secondary-button" href="/admin/passes">Clear</a>
+          </form>
+
+          <div class="pass-manager-layout">
+            <section class="pass-list-panel" aria-label="Participants">
+              <div class="pass-list-heading">
+                <h2>Participants</h2>
+                <span><%= passes.length %> shown</span>
+              </div>
+              <% if (passes.length === 0) { %>
+                <p class="empty-state">No participants match these filters.</p>
+              <% } else { %>
+                <div class="pass-participant-list">
+                  <% passes.forEach((row) => { %>
+                    <a
+                      class="pass-participant-row <%= selected && selected.participantId === row.participantId ? 'is-selected' : '' %>"
+                      href="/admin/passes?<%= new URLSearchParams({ q: filters.q, status: filters.status, participantId: String(row.participantId) }).toString() %>"
+                    >
+                      <span class="pass-row-avatar"><%= (row.displayName || row.displayTeamName || "?").slice(0, 1).toUpperCase() %></span>
+                      <span class="pass-row-copy">
+                        <strong><%= row.displayName || "Name required" %></strong>
+                        <span><%= row.displayTeamName || "Team name unavailable" %></span>
+                        <small><%= row.pass?.passId || "Pass not issued" %></small>
+                      </span>
+                      <span class="pass-status-pill status-<%= row.filterStatus %>"><%= row.filterStatus.replaceAll("_", " ") %></span>
+                    </a>
+                  <% }) %>
+                </div>
+              <% } %>
+            </section>
+
+            <section class="pass-selected-panel" aria-label="Selected participant">
+              <% if (!selected) { %>
+                <div class="empty-state">
+                  <h2>Select a participant</h2>
+                  <p>Participant details and pass actions will appear here.</p>
+                </div>
+              <% } else { %>
+                <div class="pass-selected-heading">
+                  <div>
+                    <p class="panel-kicker">Selected participant</p>
+                    <h2><%= selected.displayName || "Name required" %></h2>
+                    <p><%= selected.displayTeamName || "Team name unavailable" %></p>
+                  </div>
+                  <span class="pass-status-pill status-<%= selected.filterStatus %>"><%= selected.filterStatus.replaceAll("_", " ") %></span>
+                </div>
+
+                <div class="pass-contact-grid">
+                  <div><span>Delivery email</span><strong><%= selected.displayEmail || "Not set" %></strong></div>
+                  <div><span>Registration email</span><strong><%= selected.registrationEmail || "Not set" %></strong></div>
+                  <div><span>Mobile</span><strong><%= selected.mobileNumber || "Not set" %></strong></div>
+                  <div><span>Pass ID</span><strong><%= selected.pass?.passId || "Not issued" %></strong></div>
+                </div>
+
+                <% if (selected.pass) { %>
+                  <% const passPreview = selected.pass.publishedData || selected.pass.draftData; %>
+                  <div class="pass-selected-preview">
+                    <div class="pass-preview-topline">
+                      <span><%= selected.pass.publishedData ? `Published · v${selected.pass.publishedVersion}` : "Private draft" %></span>
+                      <span><%= selected.pass.passId %></span>
+                    </div>
+                    <p class="panel-kicker"><%= passPreview.template?.eventName || "Event details pending" %></p>
+                    <h3><%= passPreview.template?.title || "Participant pass" %></h3>
+                    <div>
+                      <strong><%= passPreview.participantName || "Participant name required" %></strong>
+                      <span><%= passPreview.teamName || "Team name required" %></span>
+                    </div>
+                    <small><%= [passPreview.template?.eventDate, passPreview.template?.eventTime, passPreview.template?.eventVenue].filter(Boolean).join(" · ") || "Date, time, or venue pending" %></small>
+                  </div>
+                <% } else { %>
+                  <div class="pass-selected-preview is-empty">
+                    <strong>Pass not generated</strong>
+                    <span>Generate and publish a pass for this selected participant.</span>
+                  </div>
+                <% } %>
+
+                <div class="pass-action-grid">
+                  <% if (!selected.pass || selected.pass.status === "revoked") { %>
+                    <form method="post" action="/admin/passes/<%= selected.participantId %>/issue">
+                      <button class="primary-button" type="submit"><%= selected.pass ? "Reissue pass" : "Generate &amp; publish pass" %></button>
+                    </form>
+                  <% } else { %>
+                    <a class="primary-button" href="/admin/passes/<%= selected.participantId %>/edit">Edit pass</a>
+                    <a class="secondary-button" href="/admin/passes/<%= selected.participantId %>/preview">Preview draft</a>
+                  <% } %>
+                  <% if (selected.pass?.publishedData) { %>
+                    <a class="secondary-button" href="/admin/passes/<%= selected.participantId %>/preview?version=published">View published</a>
+                    <% if (selected.pass.status === "active") { %>
+                      <form method="post" action="/admin/passes/<%= selected.participantId %>/send">
+                        <button class="secondary-button" type="submit">Send pass PDF</button>
+                      </form>
+                      <% if (!selected.pass.checkedInAt) { %>
+                        <a class="secondary-button" href="/admin/passes/check-in/<%= encodeURIComponent(selected.pass.qrToken) %>">Open check-in</a>
+                      <% } %>
+                      <% if (!selected.pass.checkedInAt) { %>
+                        <form method="post" action="/admin/passes/<%= selected.participantId %>/revoke" onsubmit="return confirm('Revoke this pass? Its QR code will stop working.')">
+                          <button class="danger-button" type="submit">Revoke</button>
+                        </form>
+                      <% } %>
+                    <% } %>
+                  <% } %>
+                </div>
+              <% } %>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><%= title %></title>
+    <link rel="stylesheet" href="/styles/main.css?v=<%= assetVersion %>" />
+  </head>
+  <body class="admin-console-page">
+    <div class="app-shell">
+      <%- include("partials/header") %>
+      <%- include("partials/flash") %>
+      <main class="admin-passes-page pass-checkin-page">
+        <div class="admin-page-heading">
+          <div>
+            <p class="panel-kicker">Entry desk</p>
+            <h1>Pass check-in</h1>
+            <p class="muted-copy">Confirm the pass belongs to the attendee before recording entry.</p>
+          </div>
+          <a class="secondary-button" href="/admin/passes">Back to pass management</a>
+        </div>
+        <section class="panel-card pass-checkin-card">
+          <% if (row?.pass?.publishedData) { %>
+            <div class="pass-selected-heading">
+              <div>
+                <p class="panel-kicker"><%= row.pass.passId %></p>
+                <h2><%= row.pass.publishedData.participantName %></h2>
+                <p><%= row.pass.publishedData.teamName %> · <%= row.pass.publishedData.role %></p>
+              </div>
+              <span class="pass-status-pill status-<%= state %>"><%= state.replaceAll("_", " ") %></span>
+            </div>
+            <dl class="pass-checkin-details">
+              <div><dt>Event</dt><dd><%= row.pass.publishedData.template?.eventName || "—" %></dd></div>
+              <div><dt>Delivery email</dt><dd><%= row.pass.publishedData.deliveryEmail %></dd></div>
+              <% if (row.pass.checkedInAt) { %>
+                <div><dt>Checked in</dt><dd><%= checkedInAtLabel %></dd></div>
+              <% } %>
+            </dl>
+            <% if (state === "active") { %>
+              <form method="post" action="/admin/passes/check-in/<%= encodeURIComponent(token) %>" class="pass-checkin-action">
+                <p>Verify the attendee and record this pass as checked in. Duplicate check-ins are rejected.</p>
+                <button class="primary-button" type="submit">Confirm check-in</button>
+              </form>
+            <% } else if (state === "checked_in") { %>
+              <p class="pass-warning">This pass has already been checked in. A second check-in is not allowed.</p>
+            <% } else { %>
+              <p class="pass-warning">Entry denied: this pass is <%= state.replaceAll("_", " ") %> or the participant no longer has a problem selection.</p>
+            <% } %>
+          <% } else { %>
+            <p class="pass-warning">This QR code does not point to a published pass.</p>
+          <% } %>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

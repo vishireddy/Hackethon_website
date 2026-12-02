@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><%= title %></title>
+    <link rel="stylesheet" href="/styles/main.css?v=<%= assetVersion %>" />
+  </head>
+  <body class="admin-console-page">
+    <div class="app-shell">
+      <%- include("partials/header") %>
+      <%- include("partials/flash") %>
+      <main class="admin-passes-page pass-checkin-page">
+        <div class="admin-page-heading">
+          <div>
+            <p class="panel-kicker">Entry desk</p>
+            <h1>QR check-in scanner</h1>
+            <p class="muted-copy">Scan a participant's pass QR code, then confirm their details before recording entry.</p>
+          </div>
+          <a class="secondary-button" href="/admin/passes">Back to pass management</a>
+        </div>
+        <section class="panel-card pass-checkin-card">
+          <div class="pass-qr-scanner" data-pass-qr-scanner data-expected-origin="<%= expectedOrigin %>">
+            <p class="pass-qr-scanner-status" data-scanner-status role="status" aria-live="polite">
+              Start the camera and point it at a participant's pass QR code.
+            </p>
+            <video class="pass-qr-scanner-video" data-scanner-video playsinline muted hidden></video>
+            <div class="pass-qr-scanner-actions">
+              <button type="button" class="primary-button" data-scanner-start>Start camera</button>
+              <button type="button" class="secondary-button" data-scanner-stop hidden>Stop camera</button>
+            </div>
+            <form class="pass-qr-manual-form" data-manual-scan-form>
+              <label for="pass-qr-manual-input">Or paste a pass QR link</label>
+              <div class="pass-qr-manual-input-row">
+                <input id="pass-qr-manual-input" type="url" autocomplete="off" placeholder="https://your-domain.com/admin/passes/check-in/..." required />
+                <button type="submit" class="secondary-button">Open pass</button>
+              </div>
+            </form>
+            <p class="muted-copy">Camera access requires HTTPS (localhost is also supported). The scanner only accepts this site's pass QR codes.</p>
+          </div>
+        </section>
+      </main>
+    </div>
+    <script src="/vendor/jsqr.js"></script>
+    <script src="/scripts/admin-pass-scanner.js?v=<%= assetVersion %>"></script>
+  </body>
+</html>

@@ -4,6 +4,9 @@ node_modules/
 # Environment – NEVER commit real secrets
 .env
 
+# Unpublished participant-pass logo uploads
+private/pass-drafts/
+
 # Logs
 npm-debug.log*
 *.log

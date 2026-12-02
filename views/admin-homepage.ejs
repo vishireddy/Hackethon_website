@@ -1,0 +1,356 @@
+<%
+  const draftValue = (key, fallback = "") => {
+    const value = settings[`${key}_draft`];
+    if (value !== undefined) return value;
+    return settings[`${key}_active`] !== undefined ? settings[`${key}_active`] : fallback;
+  };
+  const sectionEnabled = (key) => draftValue(key, "true") !== "false";
+  const posterPreview = settings.poster_draft || settings.poster_active || "/images/ai-hackathon-poster.jpeg";
+%>
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><%= title %></title>
+    <link rel="stylesheet" href="/styles/main.css?v=<%= assetVersion %>" />
+  </head>
+  <body class="homepage-admin-page">
+    <div class="homepage-editor-shell">
+      <%- include("partials/flash") %>
+      <header class="homepage-editor-topbar">
+        <a class="homepage-editor-brand" href="/admin" aria-label="Back to admin dashboard">
+          <span class="homepage-editor-brand-mark">H</span>
+          <span>
+            <strong><%= settings.hackathon_name_draft || settings.hackathon_name_active || "Event admin" %></strong>
+            <small>Event admin</small>
+          </span>
+        </a>
+        <div class="homepage-editor-breadcrumb">Admin <span>/</span> Website <span>/</span> <strong>Homepage</strong></div>
+        <div class="homepage-editor-actions">
+          <a class="homepage-editor-preview-link" href="/admin/homepage/preview" target="_blank" rel="noopener noreferrer">Preview site ↗</a>
+          <button type="submit" form="homepage-editor-form" class="homepage-editor-save">Save draft</button>
+          <button type="submit" form="homepage-publish-form" class="homepage-editor-publish">Publish changes</button>
+          <form method="post" action="/admin/logout">
+            <button type="submit" class="homepage-editor-logout">Log out</button>
+          </form>
+        </div>
+      </header>
+
+      <div class="homepage-editor-layout">
+        <%- include("partials/admin-sidebar", { homepageEditor: true }) %>
+
+        <form
+          id="homepage-editor-form"
+          class="homepage-editor-form"
+          method="post"
+          action="/admin/homepage/update"
+          enctype="multipart/form-data"
+        >
+          <main class="homepage-editor-main">
+            <div class="homepage-editor-heading">
+              <div>
+                <p class="homepage-editor-eyebrow">Website editor</p>
+                <h1>Homepage <span class="homepage-draft-badge">Draft</span></h1>
+                <p>Edit the homepage exactly where it appears. Select a section to update its content.</p>
+              </div>
+              <div class="homepage-preview-size" role="group" aria-label="Preview width">
+                <button type="button" class="active" data-preview-width="desktop">Desktop · 1440 px</button>
+                <button type="button" data-preview-width="mobile">Mobile</button>
+              </div>
+            </div>
+
+            <section class="homepage-preview-panel" aria-label="Draft homepage preview">
+              <div class="homepage-preview-toolbar">
+                <span><span class="homepage-preview-dot"></span> Draft preview</span>
+                <span>Updates after saving</span>
+              </div>
+              <div class="homepage-preview-frame" data-preview-frame>
+                <iframe src="/admin/homepage/preview" title="Homepage draft preview" loading="eager"></iframe>
+              </div>
+            </section>
+
+            <div class="homepage-editor-content">
+              <div class="homepage-inspector-tabs" role="tablist" aria-label="Homepage editor tabs">
+                <button type="button" class="active" role="tab" aria-selected="true" data-inspector-tab="content">Content</button>
+                <button type="button" role="tab" aria-selected="false" data-inspector-tab="appearance">Appearance</button>
+              </div>
+              <div class="homepage-editor-content-heading">
+                <div>
+                  <p class="homepage-editor-eyebrow">Editor</p>
+                  <h2>Homepage content</h2>
+                </div>
+                <span>All changes are saved as a private draft.</span>
+              </div>
+
+              <div data-inspector-panel="content">
+              <details class="homepage-editor-section" id="edit-hero" open>
+                <summary>
+                  <span><strong>Hero &amp; poster</strong><small>Headline, description, main action and poster</small></span>
+                  <span class="homepage-editor-chevron">⌄</span>
+                </summary>
+                <div class="homepage-editor-fields">
+                  <label>
+                    Headline
+                    <input type="text" name="hero_headline" value="<%= draftValue('hero_headline', 'Build the next big thing.') %>" maxlength="160" />
+                  </label>
+                  <label>
+                    Event label
+                    <input type="text" name="hero_eyebrow" value="<%= draftValue('hero_eyebrow', 'Innovate • Pitch • Invest • Impact') %>" maxlength="160" />
+                  </label>
+                  <label>
+                    Hero badge
+                    <input type="text" name="capacity_label" value="<%= draftValue('capacity_label', 'Problem statement selection is open') %>" maxlength="120" />
+                  </label>
+                  <label>
+                    Description
+                    <textarea name="hero_description" rows="3" maxlength="500"><%= draftValue('hero_description') %></textarea>
+                  </label>
+                  <label>
+                    Main action button
+                    <input type="text" name="hero_cta_label" value="<%= draftValue('hero_cta_label', 'Explore problem statements') %>" maxlength="80" />
+                  </label>
+                  <label class="homepage-editor-upload">
+                    Event poster
+                    <input type="file" name="poster" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" />
+                    <span>PNG, JPG, JPEG or WebP · up to 2 MB</span>
+                    <img src="<%= posterPreview %>?v=<%= assetVersion %>" alt="Current event poster" />
+                  </label>
+                  <label>
+                    Poster description
+                    <input type="text" name="poster_description" value="<%= draftValue('poster_description', 'Official event poster') %>" maxlength="180" />
+                  </label>
+                  <label class="homepage-editor-upload">
+                    Header logo
+                    <input type="file" name="college_logo" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" />
+                    <span>Leave empty to keep the current logo.</span>
+                    <% if (settings.college_logo_draft || settings.college_logo_active) { %>
+                      <img src="<%= settings.college_logo_draft || settings.college_logo_active %>?v=<%= assetVersion %>" alt="Current event logo" />
+                    <% } %>
+                  </label>
+                </div>
+              </details>
+
+              <details class="homepage-editor-section" id="edit-event-details">
+                <summary>
+                  <span><strong>Event details</strong><small>Name, dates, venue, team size, and registration fee</small></span>
+                  <span class="homepage-editor-chevron">⌄</span>
+                </summary>
+                <div class="homepage-editor-fields">
+                  <label>Event name<input type="text" name="hackathon_name" value="<%= draftValue('hackathon_name') %>" maxlength="160" required /></label>
+                  <label>College / host<input type="text" name="college_name" value="<%= draftValue('college_name') %>" maxlength="160" required /></label>
+                  <label>Event dates<input type="text" name="event_dates" value="<%= draftValue('event_dates') %>" maxlength="120" /></label>
+                  <label>Venue<input type="text" name="venue" value="<%= draftValue('venue') %>" maxlength="160" /></label>
+                  <label>Team size<input type="text" name="team_size" value="<%= draftValue('team_size') %>" maxlength="80" /></label>
+                  <label>Registration fee (display only)<input type="text" name="registration_fee" value="<%= draftValue('registration_fee', '₹150 / Person') %>" maxlength="80" placeholder="e.g. ₹150 / Person" /></label>
+                  <label>Venue label<input type="text" name="venue_label" value="<%= draftValue('venue_label', 'At venue') %>" maxlength="80" /></label>
+                  <label>Date label<input type="text" name="dates_label" value="<%= draftValue('dates_label', 'Event date') %>" maxlength="80" /></label>
+                  <label>Team size label<input type="text" name="team_size_label" value="<%= draftValue('team_size_label', 'For your team') %>" maxlength="80" /></label>
+                  <label>Registration fee label<input type="text" name="registration_fee_label" value="<%= draftValue('registration_fee_label', 'Registration Fee') %>" maxlength="80" /></label>
+                </div>
+              </details>
+
+              <details class="homepage-editor-section" id="edit-countdown">
+                <summary>
+                  <span><strong>Countdown timer</strong><small>Title, target and timer states</small></span>
+                  <span class="homepage-editor-chevron">⌄</span>
+                </summary>
+                <div class="homepage-editor-fields">
+                  <label>Eyebrow<input type="text" name="timer_label" value="<%= draftValue('timer_label', 'Hackathon day timer') %>" maxlength="120" /></label>
+                  <label>Title<input type="text" name="countdown_title" value="<%= draftValue('countdown_title') %>" maxlength="160" /></label>
+                  <label class="homepage-editor-field-wide">Description<textarea name="countdown_description" rows="2" maxlength="300"><%= draftValue('countdown_description') %></textarea></label>
+                  <label>Countdown target (IST)<input type="datetime-local" name="countdown_target" value="<%= (draftValue('countdown_target') || '2026-11-29T09:00:00+05:30').slice(0, 16) %>" /></label>
+                  <label>Completed status<input type="text" name="timer_status" value="<%= draftValue('timer_status') %>" maxlength="200" /></label>
+                  <label class="homepage-editor-field-wide">Running status<input type="text" name="timer_running_status" value="<%= draftValue('timer_running_status') %>" maxlength="240" /></label>
+                </div>
+              </details>
+
+              <details class="homepage-editor-section" id="edit-problem-board">
+                <summary>
+                  <span><strong>Problem board</strong><small>Heading and introduction above the live problem list</small></span>
+                  <span class="homepage-editor-chevron">⌄</span>
+                </summary>
+                <div class="homepage-editor-fields">
+                  <label>Eyebrow<input type="text" name="problem_board_eyebrow" value="<%= draftValue('problem_board_eyebrow', 'Find your challenge') %>" maxlength="120" /></label>
+                  <label>Heading<input type="text" name="problem_board_heading" value="<%= draftValue('problem_board_heading', 'Big ideas start with a real problem.') %>" maxlength="180" /></label>
+                  <label class="homepage-editor-field-wide">Description<textarea name="problem_board_description" rows="2" maxlength="300"><%= draftValue('problem_board_description') %></textarea></label>
+                </div>
+              </details>
+
+              <details class="homepage-editor-section" id="edit-selection-steps">
+                <summary>
+                  <span><strong>How selection works</strong><small>Three simple steps for participants</small></span>
+                  <span class="homepage-editor-chevron">⌄</span>
+                </summary>
+                <div class="homepage-editor-fields">
+                  <label>Eyebrow<input type="text" name="selection_steps_eyebrow" value="<%= draftValue('selection_steps_eyebrow', 'From idea to impact') %>" maxlength="120" /></label>
+                  <label>Heading<input type="text" name="selection_steps_heading" value="<%= draftValue('selection_steps_heading', 'Your next move, made simple.') %>" maxlength="180" /></label>
+                  <% [1, 2, 3].forEach((stepNumber) => { %>
+                    <label>Step <%= stepNumber %> title<input type="text" name="selection_step_<%= stepNumber %>_title" value="<%= draftValue(`selection_step_${stepNumber}_title`) %>" maxlength="100" /></label>
+                    <label>Step <%= stepNumber %> description<textarea name="selection_step_<%= stepNumber %>_description" rows="2" maxlength="240"><%= draftValue(`selection_step_${stepNumber}_description`) %></textarea></label>
+                  <% }) %>
+                </div>
+              </details>
+
+              <details class="homepage-editor-section" id="edit-sponsors">
+                <summary>
+                  <span><strong>Sponsors &amp; partners</strong><small>Section copy, categories and logos</small></span>
+                  <span class="homepage-editor-chevron">⌄</span>
+                </summary>
+                <div class="homepage-editor-fields">
+                  <label>Heading<input type="text" name="sponsors_heading" value="<%= draftValue('sponsors_heading') %>" maxlength="160" /></label>
+                  <label>Description<textarea name="sponsors_description" rows="2" maxlength="300"><%= draftValue('sponsors_description') %></textarea></label>
+                  <div class="homepage-editor-field-wide">
+                    <div class="homepage-editor-list-heading"><strong>Partner categories</strong><button type="button" class="homepage-editor-add" id="add-sponsor-group">+ Add category</button></div>
+                    <div id="sponsor-groups-editor">
+                      <% sponsorGroups.forEach((group, groupIndex) => { %>
+                        <div class="homepage-sponsor-editor-group" data-sponsor-group data-group-index="<%= groupIndex %>">
+                          <input type="hidden" name="sponsor_group_index" value="<%= groupIndex %>" />
+                          <div class="homepage-editor-list-heading">
+                            <strong>Category <%= groupIndex + 1 %></strong>
+                            <label class="homepage-editor-remove"><input type="checkbox" name="sponsor_group_delete" value="<%= groupIndex %>" /> Remove category</label>
+                          </div>
+                          <label>Category name<input type="text" name="sponsor_group_title" value="<%= group.title %>" maxlength="100" /></label>
+                          <label>Upload partner logos<input type="file" name="sponsor_group_<%= groupIndex %>" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" multiple /></label>
+                          <% group.logos.forEach((logo) => { %>
+                            <label class="homepage-editor-remove">
+                              <input type="checkbox" name="sponsor_group_remove" value="<%= groupIndex %>|<%= logo.src %>" />
+                              Remove <%= logo.name || 'this logo' %>
+                            </label>
+                          <% }) %>
+                        </div>
+                      <% }) %>
+                    </div>
+                    <template id="sponsor-group-template">
+                      <div class="homepage-sponsor-editor-group" data-sponsor-group data-group-index="__INDEX__">
+                        <input type="hidden" name="sponsor_group_index" value="__INDEX__" />
+                        <div class="homepage-editor-list-heading"><strong>New category</strong></div>
+                        <label>Category name<input type="text" name="sponsor_group_title" maxlength="100" /></label>
+                        <label>Upload partner logos<input type="file" name="sponsor_group___INDEX__" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" multiple /></label>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </details>
+
+              <details class="homepage-editor-section" id="edit-institutions">
+                <summary>
+                  <span><strong>Featured institutions</strong><small>Scrolling logo strip and label</small></span>
+                  <span class="homepage-editor-chevron">⌄</span>
+                </summary>
+                <div class="homepage-editor-fields">
+                  <label>Eyebrow<input type="text" name="featured_institutions_eyebrow" value="<%= draftValue('featured_institutions_eyebrow') %>" maxlength="120" /></label>
+                  <label>Heading<input type="text" name="featured_institutions_title" value="<%= draftValue('featured_institutions_title') %>" maxlength="180" /></label>
+                  <label class="homepage-editor-field-wide homepage-editor-upload">
+                    Add institution logos
+                    <input type="file" name="institution_logo_files" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" multiple />
+                    <span>Names are taken from the file names. You can rename them below.</span>
+                  </label>
+                  <div class="homepage-logo-list homepage-editor-field-wide">
+                    <% institutionLogos.forEach((logo) => { %>
+                      <div class="homepage-logo-row">
+                        <img src="<%= logo.src %>?v=<%= assetVersion %>" alt="" />
+                        <input type="hidden" name="institution_logo_src" value="<%= logo.src %>" />
+                        <label>Logo name<input type="text" name="institution_logo_name" value="<%= logo.name %>" maxlength="100" /></label>
+                        <label class="homepage-editor-remove"><input type="checkbox" name="institution_logo_remove" value="<%= logo.src %>" /> Remove</label>
+                      </div>
+                    <% }) %>
+                  </div>
+                </div>
+              </details>
+
+              <details class="homepage-editor-section" id="edit-professionals">
+                <summary>
+                  <span><strong>Professionals &amp; alumni</strong><small>Scrolling organisation logo strip and label</small></span>
+                  <span class="homepage-editor-chevron">⌄</span>
+                </summary>
+                <div class="homepage-editor-fields">
+                  <label>Eyebrow<input type="text" name="professional_alumni_eyebrow" value="<%= draftValue('professional_alumni_eyebrow') %>" maxlength="120" /></label>
+                  <label>Heading<input type="text" name="professional_alumni_title" value="<%= draftValue('professional_alumni_title') %>" maxlength="180" /></label>
+                  <label class="homepage-editor-field-wide homepage-editor-upload">
+                    Add organisation logos
+                    <input type="file" name="professional_logo_files" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" multiple />
+                    <span>Names are taken from the file names. You can rename them below.</span>
+                  </label>
+                  <div class="homepage-logo-list homepage-editor-field-wide">
+                    <% professionalLogos.forEach((logo) => { %>
+                      <div class="homepage-logo-row">
+                        <img src="<%= logo.src %>?v=<%= assetVersion %>" alt="" />
+                        <input type="hidden" name="professional_logo_src" value="<%= logo.src %>" />
+                        <label>Logo name<input type="text" name="professional_logo_name" value="<%= logo.name %>" maxlength="100" /></label>
+                        <label class="homepage-editor-remove"><input type="checkbox" name="professional_logo_remove" value="<%= logo.src %>" /> Remove</label>
+                      </div>
+                    <% }) %>
+                  </div>
+                </div>
+              </details>
+
+              <details class="homepage-editor-section" id="edit-footer">
+                <summary>
+                  <span><strong>Footer &amp; socials</strong><small>Footer branding and published social links</small></span>
+                  <span class="homepage-editor-chevron">⌄</span>
+                </summary>
+                <div class="homepage-editor-fields">
+                  <label>Footer organiser text<input type="text" name="organised_by" value="<%= draftValue('organised_by', 'Organised by') %>" maxlength="80" /></label>
+                  <label>Partner brand<input type="text" name="studlyf_name" value="<%= draftValue('studlyf_name', 'Studlyf') %>" maxlength="80" /></label>
+                  <label>Brand separator<input type="text" name="brand_separator" value="<%= draftValue('brand_separator', '×') %>" maxlength="12" /></label>
+                  <label>WhatsApp URL<input type="url" name="whatsapp_url" value="<%= draftValue('whatsapp_url') %>" placeholder="https://wa.me/..." /></label>
+                  <label>LinkedIn URL<input type="url" name="linkedin_url" value="<%= draftValue('linkedin_url') %>" placeholder="https://linkedin.com/in/..." /></label>
+                  <label>Instagram URL<input type="url" name="instagram_url" value="<%= draftValue('instagram_url') %>" placeholder="https://instagram.com/..." /></label>
+                </div>
+              </details>
+              </div>
+
+              <div data-inspector-panel="appearance" hidden>
+              <details class="homepage-editor-section" id="edit-appearance">
+                <summary>
+                  <span><strong>Appearance &amp; visibility</strong><small>Theme accents and section visibility</small></span>
+                  <span class="homepage-editor-chevron">⌄</span>
+                </summary>
+                <div class="homepage-editor-fields">
+                  <label>Accent color<input type="color" name="home_theme_accent" value="<%= homeThemeAccent %>" /></label>
+                  <label>Hero deep color<input type="color" name="home_theme_deep" value="<%= homeThemeDeep %>" /></label>
+                  <div class="homepage-visibility-list homepage-editor-field-wide">
+                    <% [
+                      ["home_hero_visible", "Hero & poster"],
+                      ["home_event_details_visible", "Event details"],
+                      ["home_countdown_visible", "Countdown timer"],
+                      ["home_problem_board_visible", "Problem board"],
+                      ["home_selection_steps_visible", "How selection works"],
+                      ["home_sponsors_visible", "Sponsors & partners"],
+                      ["home_institutions_visible", "Featured institutions"],
+                      ["home_professionals_visible", "Professionals & alumni"],
+                      ["home_footer_visible", "Footer & socials"],
+                    ].forEach(([key, label]) => { %>
+                      <label class="homepage-visibility-row">
+                        <span><%= label %></span>
+                        <input type="hidden" name="<%= key %>" value="false" />
+                        <input type="checkbox" name="<%= key %>" value="true" <%= sectionEnabled(key) ? "checked" : "" %> />
+                      </label>
+                    <% }) %>
+                  </div>
+                </div>
+              </details>
+              </div>
+
+              <div class="homepage-editor-bottom-actions">
+                <button type="submit" class="homepage-editor-save">Save draft</button>
+                <button type="submit" form="homepage-revert-form" class="homepage-editor-discard">Discard draft</button>
+                <span>Draft changes remain private until published.</span>
+              </div>
+            </div>
+          </main>
+        </form>
+      </div>
+
+      <form method="post" action="/admin/homepage/publish" id="homepage-publish-form"></form>
+      <form method="post" action="/admin/homepage/revert" id="homepage-revert-form"></form>
+    </div>
+    <script>
+      window.homepageEditorSettings = {
+        draftGroupCount: <%= sponsorGroups.length %>
+      };
+    </script>
+    <script src="/scripts/admin-homepage.js?v=<%= assetVersion %>"></script>
+  </body>
+</html>

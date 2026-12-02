@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><%= title %> — <%= template.eventName || settings.hackathon_name_active || "Hackathon" %></title>
+    <link rel="stylesheet" href="/styles/main.css?v=<%= assetVersion %>" />
+  </head>
+  <body
+    class="pass-page"
+    style="--pass-accent:<%= template.accentColor %>;--pass-background:<%= template.backgroundColor %>"
+  >
+    <main class="pass-page-content">
+      <div class="pass-toolbar">
+        <% if (isAdminPreview) { %>
+          <a class="secondary-button" href="/admin/passes?participantId=<%= participantId %>">Back to pass management</a>
+          <span class="pass-preview-banner"><%= state === "preview" ? "PRIVATE DRAFT PREVIEW" : "PUBLISHED VERSION PREVIEW" %></span>
+          <% if (state === "preview") { %>
+            <a class="secondary-button" href="/admin/passes/<%= participantId %>/edit">Edit draft</a>
+          <% } %>
+        <% } else { %>
+          <a class="secondary-button" href="/#participant-access">Back to account</a>
+        <% } %>
+      </div>
+
+      <% if (passData && (isAdminPreview || state === "active" || state === "checked_in")) { %>
+        <p class="pass-welcome-copy">
+          <% if (isAdminPreview) { %>
+            Participant view preview — this is how the published pass will appear.
+          <% } else { %>
+            Your issued pass is ready. Download a copy and bring it to the event.
+          <% } %>
+        </p>
+
+        <div class="pass-page-grid">
+          <section class="pass-ticket-panel" aria-labelledby="pass-event-title">
+            <header class="pass-ticket-panel-heading">
+              <h1 id="pass-event-title"><%= isAdminPreview ? "Participant pass" : "Your participant pass" %></h1>
+            </header>
+
+            <article class="participant-pass-card">
+              <header class="participant-pass-top">
+                <div class="pass-organizer-brand">
+                  <% if (logoUrl) { %>
+                    <span class="pass-organizer-logo">
+                      <img class="participant-pass-artwork" src="<%= logoUrl %>" alt="<%= template.organizerName || settings.college_name_active || 'Event organiser' %> logo" />
+                    </span>
+                  <% } %>
+                  <div>
+                    <h2><%= template.eventName || "Hackathon" %></h2>
+                    <p><%= template.organizerName || settings.college_name_active || "Event organiser" %> · In association with <%= template.partnerName || settings.studlyf_name_active || "Studlyf" %></p>
+                  </div>
+                </div>
+                <div class="pass-ticket-branding">
+                  <span class="pass-eyebrow"><%= template.title || "PARTICIPANT PASS" %></span>
+                  <img src="/images/studlyf-logo.jpeg?v=<%= assetVersion %>" alt="<%= template.partnerName || settings.studlyf_name_active || 'Studlyf' %> logo" />
+                </div>
+              </header>
+
+              <div class="participant-pass-main">
+                <h3><%= passData.participantName %></h3>
+                <p class="pass-participant-meta"><%= [passData.teamName, passData.role].filter(Boolean).join(" · ") %></p>
+
+                <div class="pass-event-meta">
+                  <div>
+                    <span>Event date</span>
+                    <strong><%= [template.eventDate, template.eventTime].filter(Boolean).join(" · ") || "To be announced" %></strong>
+                  </div>
+                  <div>
+                    <span>Venue</span>
+                    <strong><%= template.eventVenue || "To be announced" %></strong>
+                  </div>
+                </div>
+              </div>
+
+              <div class="participant-pass-checkin">
+                <% if (qrCodeDataUrl) { %>
+                  <img class="participant-pass-qr" src="<%= qrCodeDataUrl %>" alt="Secure pass QR code" />
+                <% } %>
+                <div class="participant-pass-checkin-copy">
+                  <span class="pass-stub-label">Pass ID</span>
+                  <strong class="pass-id-value"><%= passId %></strong>
+                  <p class="pass-checkin-status"><%= state === "checked_in" ? "Checked in" : "Not yet checked in" %></p>
+                  <p><%= template.entryInstructions || "Show this pass at the event entrance." %></p>
+                </div>
+              </div>
+            </article>
+          </section>
+
+          <aside class="pass-side-stack">
+            <section class="pass-download-panel">
+              <span class="pass-issued-badge"><%= state === "checked_in" ? "Checked in" : state === "preview" ? "Preview only" : "Pass issued" %></span>
+              <h2>Keep your pass handy.</h2>
+              <p>Save a PDF to your phone for easy access at the venue.</p>
+              <% if (!isAdminPreview) { %>
+                <a class="primary-button pass-download-button" href="/participant/pass.pdf">Download pass (PDF) <span aria-hidden="true">↓</span></a>
+              <% } else { %>
+                <p class="pass-view-only-note">Only the published version is available to participants.</p>
+              <% } %>
+              <small>View only · Issued and managed by the organiser</small>
+            </section>
+
+            <section class="pass-event-guide">
+              <h2>On event day</h2>
+              <ol>
+                <li>
+                  <span>01</span>
+                  <div><strong>Bring your pass</strong><p>Keep this page or the downloaded PDF ready on your phone.</p></div>
+                </li>
+                <li>
+                  <span>02</span>
+                  <div><strong>Carry a photo ID</strong><p>Your name should match the name on your pass.</p></div>
+                </li>
+                <li>
+                  <span>03</span>
+                  <div><strong>Scan at check-in</strong><p>Show your QR at the desk. Each pass allows one entry.</p></div>
+                </li>
+              </ol>
+              <p class="pass-organiser-contact">Need a correction? Contact the event organiser.</p>
+            </section>
+          </aside>
+        </div>
+      <% } else { %>
+        <section class="pass-state-panel state-<%= state %>" aria-live="polite">
+          <p class="pass-eyebrow"><%= isAdminPreview ? "Admin preview" : "My participant pass" %></p>
+          <h1><%= state === "revoked" ? "Pass revoked" : state === "no_selection" ? "Select a problem statement first" : "Pass not available yet" %></h1>
+          <p><%= stateMessage %></p>
+        </section>
+      <% } %>
+    </main>
+
+  </body>
+</html>
